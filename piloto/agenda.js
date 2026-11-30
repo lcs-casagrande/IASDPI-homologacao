@@ -114,7 +114,7 @@ window.IASDPIScheduleCalendar=(()=>{
  const chosen=(set,value)=>!set.size||set.has(value);
  const eventDepartment=e=>e.department_name||e.department||'';
  const scopeOptions=[['department','Departamento'],['local','Igreja Local'],['distrito','Distrito'],['apl','APL'],['ucb','UCB'],['dsa','DSA']];
- const showsScopeFilter=()=>refine.mode==='home'||refine.mode==='events';
+ const showsScopeFilter=()=>refine.mode!=='scales';
  function eventScope(e){
   return String(e.scope_code||'').trim().toLowerCase()||'local';
  }

@@ -11,15 +11,15 @@
     "agenda-data.js"
   ],
   "entry": {
-    "bundle": "assets/app-b4f5a8cf71fe2f512899491928d073c0fa280a88e827978d4148bdf01c17e5ac.js?v=b4f5a8cf71fe2f51",
-    "loader": "assets/loader-1d6d4383434551bea68a472c8781833f91c1490e02c7038f98a0b1de937113f8.js?v=1d6d4383434551be",
+    "bundle": "assets/app-2d87c9b8fd5ef1d47575d51e5eeaacaaaa9df5895ac30d8f5531eaa5690284ba.js?v=2d87c9b8fd5ef1d4",
+    "loader": "assets/loader-ddc58ce2d3402994e523e2e796118baec0c7cbbe1797a55c8bfd2079422ca9b8.js?v=ddc58ce2d3402994",
     "styles": "assets/styles-d1770435d1805a77e6b936052d76aee6255adbe798ffc02aebf3d8a6798133e6.css?v=d1770435d1805a77",
     "calendar_compact_mobile": "assets/calendar-compact-mobile-dbcc7804601e2db0780307c640424d8ae747aacd54028735c2fe341f73aeeac6.css?v=dbcc7804601e2db0"
   },
-  "source_commit": "5221511e1a3a1ea22e013a4030b5b48247cb57c1",
+  "source_commit": "1c6863b1ef8200716e6cc7d91adbf0d052cdd8ef",
   "source_has_uncommitted_changes": true,
   "files": {
-    "index.html": "115747ddbde1a1dd0f1d096ede4872d3db3973e1685febc1be116820dbe53301",
+    "index.html": "0c229dacadf1b9db72b738e629fe1e78d4b389904b2dbb85e7fe1d5a5cca532b",
     "styles.css": "7ebbb113c4cdce2f4191303605f43aa21baaacf841f980d9d088244687672a57",
     "config.js": "1a40d2af986a8d188b262f8e7315a829208742be69beabe661ceea044e1c61fe",
     "churches.js": "91e146ca31fa38c920032a36d5415addd90619cd83d6fefa8961879db606e3ec",
@@ -32,7 +32,7 @@
     "operational.js": "93e2c8ba2d74be0a571185417f764e27cae4275f64d8db1642067ccf07558452",
     "actuals.js": "3a3ba10265f205afa54c4900c6202520782c61728bd3cacaa84966b9a4f6f8c2",
     "agenda-data.js": "b0a3bdc63cceba6c07552c24fecdb132212c83f91f4ceb97dbc37e1601ec94d0",
-    "agenda.js": "daff90027f746845a4753051968d3b80f3d4d5aeb670ca6be33a6c1db7f86c19",
+    "agenda.js": "f25c0db4a47d425df349d3cb94da9eb266b1ab09d21268d37ce6b7a084496d12",
     "archive.js": "573a93daf9162bec8e88c57a33e99c153fe34e0db8d77287d771f7b8e597b386",
     "organization.js": "17c90cce7529d72c51d7eeb319ea2b854771f4938857543590cfedb7efea3497",
     "users.js": "b5f321a25c8ad9a28f40251811e5c13261ff5abf4a149facf5d93ba40653ce02",
@@ -56,7 +56,9 @@
     "assets/app-67d9eaaa907f502a3b9fb96e618ecff63c48bd23e347bcb6594b53b3fb4630b1.js": "67d9eaaa907f502a3b9fb96e618ecff63c48bd23e347bcb6594b53b3fb4630b1",
     "assets/loader-c7f183a8656ff5810b415e62b0a0a4543d52897a35abb16ca820e737415e2b37.js": "c7f183a8656ff5810b415e62b0a0a4543d52897a35abb16ca820e737415e2b37",
     "assets/app-b4f5a8cf71fe2f512899491928d073c0fa280a88e827978d4148bdf01c17e5ac.js": "b4f5a8cf71fe2f512899491928d073c0fa280a88e827978d4148bdf01c17e5ac",
-    "assets/loader-1d6d4383434551bea68a472c8781833f91c1490e02c7038f98a0b1de937113f8.js": "1d6d4383434551bea68a472c8781833f91c1490e02c7038f98a0b1de937113f8"
+    "assets/loader-1d6d4383434551bea68a472c8781833f91c1490e02c7038f98a0b1de937113f8.js": "1d6d4383434551bea68a472c8781833f91c1490e02c7038f98a0b1de937113f8",
+    "assets/app-2d87c9b8fd5ef1d47575d51e5eeaacaaaa9df5895ac30d8f5531eaa5690284ba.js": "2d87c9b8fd5ef1d47575d51e5eeaacaaaa9df5895ac30d8f5531eaa5690284ba",
+    "assets/loader-ddc58ce2d3402994e523e2e796118baec0c7cbbe1797a55c8bfd2079422ca9b8.js": "ddc58ce2d3402994e523e2e796118baec0c7cbbe1797a55c8bfd2079422ca9b8"
   },
   "initial_operation": true,
   "initial_active": true,
