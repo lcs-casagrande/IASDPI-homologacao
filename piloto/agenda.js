@@ -343,7 +343,9 @@ window.IASDPIEvents=(()=>{
  function displayDescription(description){
   return String(description||'')
    .replace(/(^|\n)([ \t]*)Abrangência:[ \t]*(Igreja Local|Distrito|APL|UCB|DSA)(?:[ \t]*\[(?:local|distrito|apl|ucb|dsa)\])?/gi,'$1$2$3')
-   .replace(/(^|\s)Departamento informado:[ \t]*/gi,'$1');
+   .replace(/(^|\s)Departamento informado:[ \t]*/gi,'$1')
+   .replace(/[ \t]*\(importação em lote\)/gi,'')
+   .trim();
  }
  function details(e){return `<article class="event-details"><h3>${h(e.title)}</h3><p>${h(category(e))}${e.department_name?' · '+h(e.department_name):''}</p><p>${h(displayDate(e.date))}${e.end_date!==e.date?' a '+h(displayDate(e.end_date)):''} · ${e.all_day?'Dia inteiro':e.start_time?h(displayPlannedTime(e.start_time))+(e.end_time?' → '+h(displayPlannedTime(e.end_time)):''):'Horário não informado'}</p>${e.responsible_name?`<p>Responsável: ${h(e.responsible_name)}</p>`:''}<p>Local: ${h((Array.isArray(e.space_names)?e.space_names.join(' · '):'')||e.location||'Não informado')}</p><p>${h(displayDescription(e.description)||'Descrição não informada')}</p><small>${h(e.origin||'Publicado no IASDPI')}</small>${sourceWarning(e)?`<p class="form-note">${h(sourceWarning(e))}</p>`:''}${e.source_key?'<p class="muted">Dados da fonte preservados; divergências precisam de confirmação.</p>':''}</article>`;}
 
