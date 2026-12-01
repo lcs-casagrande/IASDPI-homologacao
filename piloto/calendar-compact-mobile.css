@@ -1,32 +1,44 @@
-.scale-mobile-agenda { display: none; }
-
 @media (max-width: 600px) {
-  .scale-month-panel .scale-calendar { display: none; }
-  .scale-mobile-agenda { display: grid; gap: 12px; }
-  .scale-mobile-week {
-    display: grid;
-    gap: 6px;
-    padding: 10px;
-    border: 1px solid #d6dfe5;
-    border-radius: 8px;
-    background: #f7f9fb;
+  .scale-month-panel .scale-calendar {
+    width: 100%;
+    table-layout: fixed;
   }
-  .scale-mobile-week h3, .scale-mobile-week p { margin: 0; }
-  .scale-mobile-entry {
-    display: grid;
-    grid-template-columns: minmax(65px, auto) minmax(0, 1fr);
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    padding: 8px;
-    text-align: left;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    background: white;
-    border: 1px solid #c8d5dd;
-    border-radius: 6px;
+  .scale-month-panel .scale-calendar th { width: calc(100% / 7); }
+  .scale-month-panel .scale-day { min-height: 48px; }
+  .scale-month-panel .scale-number-row td { text-align: center; }
+  .scale-month-panel .scale-band.scale-weekly { min-height: 26px; }
+  .scale-month-panel .scale-day .scale-chip {
+    min-height: 18px;
+    padding: 1px 2px;
   }
-  .scale-mobile-entry[aria-pressed="true"] { border-color: #0f4c78; }
-  .scale-mobile-entry span { font-size: .84em; }
-  .scale-mobile-elder { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .scale-month-panel .scale-day .scale-chip .scale-icon { display: none; }
+  .scale-mobile-summary {
+    position: fixed;
+    inset: auto 0 0;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    max-height: 78dvh;
+    margin: 0;
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid #ccd5dc;
+    border-radius: 16px 16px 0 0;
+    background: #fff;
+    color: #18232d;
+    box-shadow: 0 -8px 30px #142b4033;
+    animation: scale-summary-rise 180ms ease-out;
+  }
+  .scale-mobile-summary::backdrop { background: #142b4066; }
+  .scale-mobile-summary form { text-align: right; }
+  .scale-mobile-summary form button { min-height: 44px; }
+  .scale-mobile-summary h2 { margin-top: 0; }
+}
+@keyframes scale-summary-rise {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scale-mobile-summary { animation: none; }
 }
