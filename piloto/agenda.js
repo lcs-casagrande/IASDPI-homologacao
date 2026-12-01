@@ -185,11 +185,12 @@ window.IASDPIScheduleCalendar=(()=>{
  }
  function bandRows(rows,weekStart,monthStart,monthEnd){
   const parts=segments(rows,weekStart,monthStart,monthEnd),output=[];
-  for(const kind of ['weekly']){
+  for(const kind of ['weekly','event']){
    const lanes=[];
    for(const part of parts.filter(p=>p.record.kind===kind)){let lane=lanes.find(l=>l.at(-1).column+l.at(-1).span<=part.column);if(!lane){lane=[];lanes.push(lane);}lane.push(part);}
    for(const lane of lanes){let cursor=0,cells='';for(const part of lane){const r=part.record;if(part.column>cursor)cells+=`<td colspan="${part.column-cursor}" class="scale-band-gap"></td>`;
-    cells+=`<td colspan="${part.span}" class="scale-band-cell"><button type="button" class="scale-band scale-${kind}" data-scale-action="period" data-start-date="${part.from}" data-scale-id="${escape(r.id)}" data-scale-kind="${kind}" data-scale-color="Ancionato" data-from="${part.from}" data-to="${part.to}" aria-label="${escape(label(r)+' · '+dateText(r.startDate)+' a '+dateText(r.endDate))}" title="${escape(label(r)+' · '+dateText(r.startDate)+' a '+dateText(r.endDate))}">${icon('Ancionato')}<span class="scale-band-label">${kind==='monthly'?'Mês':'Semana'}:</span><span class="scale-person-name">${escape(personText(r))}</span></button></td>`;cursor=part.column+part.span;}
+    const content=kind==='event'?`<button type="button" class="scale-band scale-event-band event-chip" data-scale-action="period" data-start-date="${part.from}" data-scale-id="event:${escape(r.id)}" title="${escape(r.title+' · '+dateText(r.startDate)+' a '+dateText(r.endDate))}"><span class="scale-person-name">${escape(r.title)}</span><span class="sr-only"> · ${escape(dateText(r.startDate)+' a '+dateText(r.endDate))}</span></button>`:`<button type="button" class="scale-band scale-${kind}" data-scale-action="period" data-start-date="${part.from}" data-scale-id="${escape(r.id)}" data-scale-kind="${kind}" data-scale-color="Ancionato" data-from="${part.from}" data-to="${part.to}" aria-label="${escape(label(r)+' · '+dateText(r.startDate)+' a '+dateText(r.endDate))}" title="${escape(label(r)+' · '+dateText(r.startDate)+' a '+dateText(r.endDate))}">${icon('Ancionato')}<span class="scale-band-label">${kind==='monthly'?'Mês':'Semana'}:</span><span class="scale-person-name">${escape(personText(r))}</span></button>`;
+    cells+=`<td colspan="${part.span}" class="scale-band-cell">${content}</td>`;cursor=part.column+part.span;}
     if(cursor<7)cells+=`<td colspan="${7-cursor}" class="scale-band-gap"></td>`;
     output.push(`<tr class="scale-band-row" data-band-kind="${kind}">${cells}</tr>`);
    }
@@ -200,16 +201,18 @@ window.IASDPIScheduleCalendar=(()=>{
   const publicStatus=window.IASDPIPortalAccess?.enabled()?IASDPIPortalAccess.feedStatus(ui.month):'';
   const rows=data(),filtered=sort(rows.filter(matches)),monthStart=ui.month+'-01',days=monthDays(ui.month),monthEnd=ui.month+'-'+days;
   const eventsEnabled=window.IASDPIEvents?.enabled(),eventRows=eventsEnabled?IASDPIEvents.rows(ui.month):[];
+  const eventBands=eventRows.filter(e=>e.end_date>e.date).map(e=>({...e,kind:'event',startDate:e.date,endDate:e.end_date}));
+  const bandRecords=[...filtered,...eventBands];
   const monthly=filtered.filter(r=>overlaps(r,monthStart,monthEnd)),selected=[...filtered.filter(r=>overlaps(r,ui.day,ui.day)),...eventRows.filter(e=>IASDPIEvents.onDay(e,ui.day))];
   const people=[...new Set(rows.map(r=>r.person).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
   const title=new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(monthStart+'T12:00:00Z'));
   const offset=new Date(monthStart+'T12:00:00Z').getUTCDay(),first=addDays(monthStart,-offset),weekCount=Math.ceil((offset+days)/7);
   const weeks=Array.from({length:weekCount},(_,week)=>{
    const weekStart=addDays(first,week*7);
-   const bands=bandRows(monthly,weekStart,monthStart,monthEnd);
+   const bands=bandRows(bandRecords,weekStart,monthStart,monthEnd);
    const numbers=bands?`<tr class="scale-number-row">${Array.from({length:7},(_,col)=>{const day=addDays(weekStart,col);return day.startsWith(ui.month)?`<td><span class="scale-day-number ${day===dayNow()?'scale-today-number':''}" aria-hidden="true">${Number(day.slice(-2))}</span></td>`:'<td class="scale-outside" aria-hidden="true"></td>';}).join('')}</tr>`:'';
    const cells=Array.from({length:7},(_,col)=>{const day=addDays(weekStart,col);if(!day.startsWith(ui.month))return '<td class="scale-outside" aria-hidden="true"></td>';
-    const dayEvents=eventRows.filter(e=>IASDPIEvents.onDay(e,day)),items=[...monthly.filter(r=>!r.startDate&&r.date===day),...dayEvents],all=[...monthly.filter(r=>overlaps(r,day,day)),...dayEvents];
+    const dayEvents=eventRows.filter(e=>IASDPIEvents.onDay(e,day)),items=[...monthly.filter(r=>!r.startDate&&r.date===day),...dayEvents.filter(e=>e.date===e.end_date)],all=[...monthly.filter(r=>overlaps(r,day,day)),...dayEvents];
     return `<td data-scale-day="${day}"><button type="button" class="scale-day" data-scale-action="day" data-date="${day}" aria-label="${escape(dateText(day)+' · '+all.length+' entradas'+(all.length?': '+all.map(r=>r.isEvent?r.title+' · '+IASDPIEvents.categoryText(r):label(r)).join('; '):''))}" aria-pressed="${day===ui.day}" ${day===dayNow()?'aria-current="date"':''}>${bands?'':`<span class="scale-day-number">${Number(day.slice(-2))}</span>`}${items.map(r=>tag(r,true)).join('')}</button></td>`;
    }).join('');
    return `<tbody class="scale-week-group ${bands?'scale-week-with-periods':''}">${numbers}${bands}<tr class="scale-days-row" data-week-start="${weekStart}">${cells}</tr></tbody>`;
@@ -245,6 +248,25 @@ window.IASDPIScheduleCalendar=(()=>{
    button.onkeydown=e=>{if(e.key==='Escape'){pinned=false;show(false);e.preventDefault();e.stopPropagation();}};
   });
  }
+ function showMobileSummary(trigger){
+  const summary=document.getElementById('scale-selected');
+  if(!summary)return;
+  const dialog=document.createElement('dialog');
+  dialog.className='scale-mobile-summary';
+  dialog.setAttribute('aria-labelledby','scale-mobile-summary-title');
+  dialog.innerHTML='<form method="dialog"><button type="submit" autofocus>Fechar</button></form>';
+  for(const item of summary.children){
+   const copy=item.cloneNode(true);
+   if(copy.id==='scale-selected-title')copy.id='scale-mobile-summary-title';
+   dialog.append(copy);
+  }
+  dialog.addEventListener('close',()=>{
+   dialog.remove();
+   trigger?.focus({preventScroll:true});
+  },{once:true});
+  document.body.append(dialog);
+  dialog.showModal();
+ }
  function redraw(focus){if(state.page!=='schedule-calendar'&&!(window.IASDPIConfig?.calendarPrivacyEnabled&&state.page==='agendas'))return;render();mount();if(focus)document.getElementById(focus)?.focus({preventScroll:true});}
  document.addEventListener('click',e=>{
   const b=e.target.closest('[data-scale-action]');if(!b)return;e.preventDefault();
@@ -253,8 +275,15 @@ window.IASDPIScheduleCalendar=(()=>{
    if(a==='day'||a==='period')ui.day=a==='period'?b.dataset.startDate:b.dataset.date;
    if(a==='all')ui.departments=departments().every(active)?new Set():null;
    if(a==='department'){if(ui.departments===null)ui.departments=new Set(departments());const d=b.dataset.department;if(ui.departments.has(d))ui.departments.delete(d);else ui.departments.add(d);}
-   redraw(a==='day'||a==='period'?'scale-selected':null);
-   if(a==='day'||a==='period')document.getElementById('scale-selected')?.scrollIntoView({block:'nearest'});
+   const opensDetails=a==='day'||a==='period';
+   const mobileSummary=opensDetails&&matchMedia('(max-width: 600px)').matches;
+   redraw(opensDetails&&!mobileSummary?'scale-selected':null);
+   if(mobileSummary){
+    const trigger=[...document.querySelectorAll('[data-scale-action]')].find(el=>
+     el.dataset.scaleAction===a&&(a==='day'?el.dataset.date===b.dataset.date:
+      el.dataset.scaleId===b.dataset.scaleId&&el.dataset.startDate===b.dataset.startDate));
+    showMobileSummary(trigger);
+   }else if(opensDetails)document.getElementById('scale-selected')?.scrollIntoView({block:'nearest'});
    else [...document.querySelectorAll('[data-scale-action]')].find(el=>el.dataset.scaleAction===a&&(a!=='department'||el.dataset.department===b.dataset.department))?.focus({preventScroll:true});
   }catch(error){toast(error.message,true);}
  });
