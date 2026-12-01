@@ -74,3 +74,74 @@
   }
   .scale-month-panel .scale-calendar .scale-event-band { font-size: 11px; }
 }
+
+/* Visão anual do Ancionato */
+.annual-elders { min-width: 0; }
+.annual-elders h1 { margin: 16px 0 12px; }
+.annual-controls, .annual-controls form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+}
+.annual-controls { margin-bottom: 14px; }
+.annual-controls label { display: grid; gap: 3px; margin: 0; }
+.annual-controls :is(input, select, button) { min-height: 44px; }
+.annual-controls input { width: 7em; }
+.annual-controls select { max-width: min(250px, 75vw); }
+.annual-table-scroll { max-width: 100%; overflow-x: auto; }
+.annual-table { width: 100%; min-width: 760px; margin: 0; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
+.annual-table :is(th, td) {
+  padding: 6px 8px;
+  vertical-align: top;
+  text-align: left;
+  border: 0;
+  border-right: 1px solid var(--line, #d6dfe5);
+  border-bottom: 1px solid var(--line, #d6dfe5);
+}
+.annual-table thead th { background: #edf3f7; border-top: 1px solid var(--line, #d6dfe5); }
+.annual-table tr > :first-child {
+  width: 20%;
+  background: #f5f8fa;
+  border-left: 1px solid var(--line, #d6dfe5);
+}
+.annual-table tbody th strong { display: block; text-transform: capitalize; }
+.annual-table .annual-period { display: block; overflow-wrap: anywhere; }
+.annual-table tbody th .annual-period { font-weight: 500; }
+.annual-table small, .annual-carry small { color: var(--muted, #52616c); font-size: .82em; }
+.annual-period.annual-match { background: #fff1c2; box-shadow: inset 0 -2px #a36c12; }
+.annual-period.annual-current { border-inline-start: 2px solid var(--blue, #0f4c78); padding-inline-start: 4px; }
+.annual-carry { margin: 0 0 12px; padding: 8px 10px; border-inline-start: 2px solid var(--blue, #0f4c78); }
+.annual-carry :is(h2, p) { margin: 0; font-size: .9em; }
+
+@media (max-width: 600px) {
+  .calendar-filter-toolbar .calendar-modes { flex-basis: 100%; }
+  .calendar-modes { flex-wrap: wrap; }
+  .annual-elders { padding-inline: 10px; }
+  .annual-table { font-size: 13px; }
+  .annual-table tr > :first-child { position: sticky; left: 0; z-index: 1; }
+}
+
+@page iasdpi-annual { size: A4 landscape; margin: 9mm; }
+@media print {
+  body:has(.annual-elders) { background: white; }
+  body:has(.annual-elders) > :not(#app),
+  #app:has(.annual-elders) > :not(.annual-elders),
+  .annual-elders > :is(.annual-controls, .calendar-modes) { display: none !important; }
+  #app:has(.annual-elders), .annual-elders {
+    page: iasdpi-annual;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+  .annual-elders h1 { font-size: 16pt; margin: 0 0 6pt; }
+  .annual-carry { margin-bottom: 4pt; padding-block: 3pt; }
+  .annual-table-scroll { overflow: visible; }
+  .annual-table { min-width: 0; font-size: 9pt; print-color-adjust: exact; }
+  .annual-table tr { break-inside: avoid; }
+  .annual-table :is(th, td) { padding: 3pt 4pt; }
+  .annual-table tr > :first-child { position: static; }
+}
