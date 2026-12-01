@@ -270,12 +270,13 @@ window.IASDPIAuth = (() => {
     finally{signingIn=false;}
     return true;
   }
+  const recoveryPasswordHint='Use pelo menos 6 caracteres, com uma letra e um número.';
   async function updatePassword(password){
     const sdk=getClient(),{data,error}=await sdk.auth.getSession();
     if(error||!data.session){recoveryMetadata(null);passwordMessage='A recuperação expirou. Solicite um novo link.';throw Error(passwordMessage);}
     adopt(data.session);
     if(!passwordRecoveryActive())throw Error('Link inválido ou expirado. Solicite um novo link.');
-    if(typeof password!=='string'||password.length<12)throw Error('Use uma senha com pelo menos 12 caracteres.');
+    if(typeof password!=='string'||password.length<6||!/\p{L}/u.test(password)||!/[0-9]/.test(password))throw Error(recoveryPasswordHint);
     if(window.IASDPIConfig?.responsibilityGovernanceEnabled){await changeOwnPassword(password);recoveryMetadata(null);passwordMessage='Senha redefinida. Aguarde dois segundos e entre novamente.';return;}
     const result=await sdk.auth.updateUser({password});
     if(result.error){if([401,403].includes(result.error.status)){recoveryMetadata(null);passwordMessage='Link expirado. Solicite um novo link.';}throw Error('Não foi possível redefinir a senha. Verifique a conexão, a validade do link e os requisitos de senha do projeto.');}
@@ -303,7 +304,7 @@ window.IASDPIAuth = (() => {
   function resetPasswordPage(){
     if(window.IASDPIConfig?.responsibilityGovernanceEnabled&&session&&!passwordRecoveryActive())return heading('MINHA CONTA','Alterar senha')+`<section class="panel auth-panel"><p role="status">${esc(passwordMessage||'Defina uma senha individual. Não use seu apelido como senha.')}</p><form id="own-password-form">${field('Nova senha','password','','password',true,'minlength="12" maxlength="256" autocomplete="new-password"')}${field('Confirmar nova senha','repeat','','password',true,'minlength="12" maxlength="256" autocomplete="new-password"')}<button class="primary">Alterar senha</button><p role="status" data-password-feedback></p></form></section>`;
     if(bootInProgress)return heading('ACESSO','Definir nova senha')+'<p role="status">Conferindo sessão de recuperação…</p>';
-    return heading('ACESSO','Definir nova senha','A redefinição usa uma sessão de recuperação do Supabase e não altera as permissões da conta.')+`<section class="panel auth-panel"><p role="status">${esc(passwordRecoveryActive()?'Link confirmado. Defina sua nova senha.':passwordMessage)}</p>${passwordRecoveryActive()?`<form id="password-reset-form">${field('Nova senha','password','','password',true,'minlength="12" maxlength="256" autocomplete="new-password"')}${field('Confirmar nova senha','repeat','','password',true,'minlength="12" maxlength="256" autocomplete="new-password"')}<button type="submit" class="primary">Definir nova senha</button></form>`:`<p><a href="#forgot-password" data-auth-page="forgot-password">Solicitar novo link</a></p>`}<p><a href="#login" data-auth-page="login">Voltar para Entrar</a></p></section>`;
+    return heading('ACESSO','Definir nova senha','A redefinição usa uma sessão de recuperação do Supabase e não altera as permissões da conta.')+`<section class="panel auth-panel"><p role="status">${esc(passwordRecoveryActive()?'Link confirmado. Defina sua nova senha.':passwordMessage)}</p>${passwordRecoveryActive()?`<form id="password-reset-form"><p id="recovery-password-hint">${recoveryPasswordHint}</p>${field('Nova senha','password','','password',true,'minlength="6" aria-describedby="recovery-password-hint" maxlength="256" autocomplete="new-password"')}${field('Confirmar nova senha','repeat','','password',true,'minlength="6" aria-describedby="recovery-password-hint" maxlength="256" autocomplete="new-password"')}<button type="submit" class="primary">Definir nova senha</button></form>`:`<p><a href="#forgot-password" data-auth-page="forgot-password">Solicitar novo link</a></p>`}<p><a href="#login" data-auth-page="login">Voltar para Entrar</a></p></section>`;
   }
 
   function loginPage(){
