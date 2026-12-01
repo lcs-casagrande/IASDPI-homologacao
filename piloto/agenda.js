@@ -196,6 +196,23 @@ window.IASDPIScheduleCalendar=(()=>{
   }
   return output.join('');
  }
+ function mobileWeeks(rows,events,first,weekCount,monthStart,monthEnd){
+  const shortDate=date=>date.slice(8)+'/'+date.slice(5,7);
+  const range=(from,to)=>from===to?shortDate(from):shortDate(from)+' a '+shortDate(to);
+  return Array.from({length:weekCount},(_,week)=>{
+   const weekStart=addDays(first,week*7),weekEnd=addDays(weekStart,6);
+   const start=weekStart<monthStart?monthStart:weekStart,end=weekEnd>monthEnd?monthEnd:weekEnd;
+   const elders=segments(rows,weekStart,monthStart,monthEnd).filter(({record})=>record.kind==='weekly');
+   const entries=[
+    ...rows.filter(r=>!r.startDate&&overlaps(r,start,end)).map(r=>({r,from:r.date,to:r.date})),
+    ...events.filter(r=>r.date<=end&&r.end_date>=start).map(r=>({r,from:r.date>start?r.date:start,to:r.end_date<end?r.end_date:end}))
+   ].sort((a,b)=>a.from.localeCompare(b.from));
+   return `<section class="scale-mobile-week"><h3>${range(start,end)}</h3>
+    ${elders.map(({record:r,from})=>`<button type="button" class="scale-mobile-entry scale-mobile-elder" data-scale-action="period" data-start-date="${from}" data-scale-color="Ancionato" data-scale-kind="weekly"><span>Ancião da semana</span><strong>${escape(personText(r))}</strong></button>`).join('')}
+    ${entries.map(({r,from,to})=>`<button type="button" class="scale-mobile-entry" data-scale-action="day" data-date="${from}" aria-pressed="${from===ui.day}"><span>${range(from,to)}</span><strong>${escape(r.isEvent?r.title:label(r))}</strong></button>`).join('')}
+    ${elders.length||entries.length?'':'<p class="muted">Nenhum registro nesta semana.</p>'}</section>`;
+  }).join('');
+ }
  function page(){
   const publicStatus=window.IASDPIPortalAccess?.enabled()?IASDPIPortalAccess.feedStatus(ui.month):'';
   const rows=data(),filtered=sort(rows.filter(matches)),monthStart=ui.month+'-01',days=monthDays(ui.month),monthEnd=ui.month+'-'+days;
@@ -224,6 +241,7 @@ window.IASDPIScheduleCalendar=(()=>{
    ${!eventsEnabled?`<div class="scale-filter-bar" role="group" aria-label="Filtrar departamentos"><button type="button" class="scale-all-filter" data-scale-action="all" aria-pressed="${departments().every(active)}">Todos</button>${departments().map(d=>`<button type="button" class="scale-filter scale-tag" data-scale-action="department" data-department="${escape(d)}" data-scale-color="${escape(d)}" aria-pressed="${active(d)}">${icon(d)}<span>${escape(d)}</span><span class="scale-filter-state" aria-hidden="true">${active(d)?'✓':'—'}</span></button>`).join('')}</div>`:''}
    ${monthly.some(r=>r.kind==='monthly')?`<div class="scale-month-responsibles" role="group" aria-label="Responsáveis do mês">${monthly.filter(r=>r.kind==='monthly').map(r=>`<button type="button" class="scale-monthly" data-scale-action="period" data-start-date="${r.startDate>monthStart?r.startDate:monthStart}" data-scale-id="${escape(r.id)}" data-scale-kind="monthly" data-scale-color="${escape(r.department)}" data-from="${r.startDate>monthStart?r.startDate:monthStart}" data-to="${r.endDate<monthEnd?r.endDate:monthEnd}" aria-label="${escape(label(r)+' · '+dateText(r.startDate)+' a '+dateText(r.endDate))}" title="${escape(label(r)+' · '+dateText(r.startDate)+' a '+dateText(r.endDate))}">${icon(r.department)}<span class="scale-month-role">${escape(r.role)}:</span><span class="scale-person-name">${escape(personText(r))}</span></button>`).join('')}</div>`:''}
    <table class="scale-calendar"><caption class="sr-only">${escape(title)} — semanas de domingo a sábado, com faixas de anciãos da semana</caption><thead><tr>${['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado'].map(d=>`<th scope="col"><abbr title="${d}">${d.slice(0,3)}</abbr></th>`).join('')}</tr></thead>${weeks}</table>
+   <div class="scale-mobile-agenda" aria-label="Agenda do mês por semana">${mobileWeeks(monthly,eventRows,first,weekCount,monthStart,monthEnd)}</div>
    ${!eventsEnabled?`<div class="scale-filters scale-person-filters"><label>Pessoa<select id="scale-person"><option value="all">Todas</option>${people.map(p=>`<option value="${escape(p)}" ${ui.person===p?'selected':''}>${escape(p)}</option>`).join('')}${rows.some(r=>!r.person&&r.role)?`<option value="__unassigned__" ${ui.person==='__unassigned__'?'selected':''}>A definir</option>`:''}</select></label><div class="scale-help-control"><button type="button" class="scale-help-button" aria-label="Ajuda sobre os filtros" aria-controls="scale-help-tip" aria-describedby="scale-help-tip" aria-expanded="false">?</button><span id="scale-help-tip" role="tooltip" hidden>Toque nos departamentos para mostrar ou ocultar. Selecione um dia ou faixa para ver os detalhes completos.${window.IASDPIScheduleUI?.isReview()?' Sonoplastia e Comunicação usam escalas manuais; Ancionato também mantém referências da Agenda. Só as escalas publicadas nesta aba aparecem no calendário; rascunhos não aparecem.':''}</span></div></div>`:''}
    <p class="scale-result" role="status" aria-live="polite">${pointCount} escalas pontuais e ${monthly.length-pointCount} períodos de anciãos${eventsEnabled?' · '+eventRows.filter(e=>e.date<=monthEnd&&e.end_date>=monthStart).length+' eventos':''} neste mês com os filtros aplicados.</p></section>
    <section class="panel" id="scale-selected" tabindex="-1" aria-labelledby="scale-selected-title"><h2 id="scale-selected-title">${eventsEnabled?'Agenda de':'Escalas de'} ${dateText(ui.day)}</h2>${list(selected,eventsEnabled?'Nenhuma escala ou evento corresponde aos filtros nesta data.':'Nenhuma escala corresponde aos filtros nesta data.')}</section>
