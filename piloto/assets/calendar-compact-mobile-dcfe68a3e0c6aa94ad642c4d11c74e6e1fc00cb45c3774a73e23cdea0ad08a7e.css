@@ -1,0 +1,66 @@
+@media (max-width: 600px) {
+  .scale-month-panel .scale-calendar {
+    width: 100%;
+    table-layout: fixed;
+  }
+  .scale-month-panel .scale-calendar th { width: calc(100% / 7); }
+  .scale-month-panel .scale-day { min-height: 48px; }
+  .scale-month-panel .scale-number-row td { text-align: center; }
+  .scale-month-panel .scale-band.scale-weekly { min-height: 26px; }
+  .scale-month-panel .scale-day .scale-chip {
+    min-height: 18px;
+    padding: 1px 2px;
+  }
+  .scale-month-panel .scale-day .scale-chip .scale-icon { display: none; }
+  .scale-month-panel .scale-day .event-chip {
+    border-inline-start: 0;
+    padding-inline: 2px;
+  }
+  .scale-month-panel .scale-day .event-chip > [aria-hidden="true"] { display: none; }
+  .scale-mobile-summary {
+    position: fixed;
+    inset: auto 0 0;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    max-height: 78dvh;
+    margin: 0;
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid #ccd5dc;
+    border-radius: 16px 16px 0 0;
+    background: #fff;
+    color: #18232d;
+    box-shadow: 0 -8px 30px #142b4033;
+    animation: scale-summary-rise 180ms ease-out;
+  }
+  .scale-mobile-summary::backdrop { background: #142b4066; }
+  .scale-mobile-summary form { text-align: right; }
+  .scale-mobile-summary form button { min-height: 44px; }
+  .scale-mobile-summary h2 { margin-top: 0; }
+}
+@keyframes scale-summary-rise {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scale-mobile-summary { animation: none; }
+}
+
+.scale-calendar .scale-event-band {
+  display: flex;
+  margin: 0;
+  border: 0;
+  background: #e9f6f4;
+  color: #174e53;
+}
+
+@media (max-width: 600px) {
+  .scale-calendar .scale-event-band {
+    height: 22px;
+    padding-inline: 3px;
+    font-size: 11px;
+  }
+  .scale-calendar .scale-band-row[data-band-kind="event"] .scale-band-cell { height: 24px; }
+}
