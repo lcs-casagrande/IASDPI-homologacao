@@ -4,9 +4,9 @@
     table-layout: fixed;
   }
   .scale-month-panel .scale-calendar th { width: calc(100% / 7); }
-  .scale-month-panel .scale-day { min-height: 48px; }
-  .scale-month-panel .scale-number-row td { text-align: center; }
-  .scale-month-panel .scale-band.scale-weekly { min-height: 26px; }
+  .scale-month-panel .scale-day { min-height: 34px; padding-block: 2px; }
+  .scale-month-panel .scale-number-row td { height: 18px; padding-block: 1px; text-align: center; }
+
   .scale-month-panel .scale-day .scale-chip {
     min-height: 18px;
     padding: 1px 2px;
@@ -48,6 +48,16 @@
   .scale-mobile-summary { animation: none; }
 }
 
+.scale-month-panel .scale-calendar .scale-band-row td {
+  height: auto;
+  padding: 1px 0 0;
+}
+.scale-month-panel .scale-calendar .scale-band {
+  box-sizing: border-box;
+  height: 24px;
+  min-height: 24px;
+  padding-block: 1px;
+}
 .scale-calendar .scale-event-band {
   display: flex;
   margin: 0;
@@ -57,10 +67,10 @@
 }
 
 @media (max-width: 600px) {
-  .scale-calendar .scale-event-band {
+  .scale-month-panel .scale-calendar .scale-band {
     height: 22px;
+    min-height: 22px;
     padding-inline: 3px;
-    font-size: 11px;
   }
-  .scale-calendar .scale-band-row[data-band-kind="event"] .scale-band-cell { height: 24px; }
+  .scale-month-panel .scale-calendar .scale-event-band { font-size: 11px; }
 }
