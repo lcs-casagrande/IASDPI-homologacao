@@ -76,7 +76,7 @@
 }
 
 /* Visão anual do Ancionato */
-.annual-elders { min-width: 0; }
+.annual-elders { min-width: 0; background: #f8fafc; color: #1e293b; }
 .annual-elders h1 { margin: 16px 0 12px; }
 .annual-controls {
   display: flex;
@@ -88,37 +88,85 @@
 .annual-controls label { display: grid; gap: 3px; margin: 0; }
 .annual-controls :is(select, button) { min-height: 44px; }
 .annual-controls select { max-width: min(250px, 75vw); }
-.annual-table-scroll { max-width: 100%; overflow-x: auto; }
-.annual-table { width: 100%; min-width: 760px; margin: 0; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
-.annual-table :is(th, td) {
-  padding: 6px 8px;
-  vertical-align: top;
-  text-align: left;
-  border: 0;
-  border-right: 1px solid var(--line, #d6dfe5);
-  border-bottom: 1px solid var(--line, #d6dfe5);
+.annual-month-scroll { max-width: 100%; overflow-x: auto; padding-bottom: 3px; }
+.annual-months { display: grid; gap: 12px; min-width: 700px; }
+.annual-month-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+  overflow: hidden;
+  box-shadow: 0 2px 8px #1e293b08;
 }
-.annual-table thead th { background: #edf3f7; border-top: 1px solid var(--line, #d6dfe5); }
-.annual-table tr > :first-child {
-  width: 20%;
-  background: #f5f8fa;
-  border-left: 1px solid var(--line, #d6dfe5);
+.annual-month-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 6px 12px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f1f5f9;
 }
-.annual-table tbody th strong { display: block; text-transform: capitalize; }
-.annual-table .annual-period { display: block; overflow-wrap: anywhere; }
-.annual-table tbody th .annual-period { font-weight: 500; }
-.annual-table small, .annual-carry small { color: var(--muted, #52616c); font-size: .82em; }
-.annual-period.annual-match { background: #fff1c2; box-shadow: inset 0 -2px #a36c12; }
-.annual-period.annual-current { border-inline-start: 2px solid var(--blue, #0f4c78); padding-inline-start: 4px; }
-.annual-carry { margin: 0 0 12px; padding: 8px 10px; border-inline-start: 2px solid var(--blue, #0f4c78); }
+.annual-month-header h2 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.2; text-transform: capitalize; }
+.annual-month-owner { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.annual-period, .annual-week-card { background: var(--period-bg, #f1f5f9); color: var(--period-text, #64748b); }
+.annual-period { display: inline-block; padding: 2px 8px; border-radius: 5px; font-weight: 600; }
+.annual-week-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 12px;
+}
+.annual-week-slot { display: grid; grid-template-rows: auto 1fr; gap: 12px; min-width: 0; text-align: center; }
+.annual-week-label { font-size: 11px; font-weight: 500; color: #64748b; text-transform: uppercase; }
+.annual-week-card {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 94px;
+  gap: 12px;
+  padding: 6px;
+  border-radius: 8px;
+}
+.annual-week-name {
+  display: grid;
+  align-items: center;
+  height: 2.5em;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.25;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.annual-week-name > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.annual-week-dates { font-size: 18px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.annual-elders .annual-match { outline: 2px solid #a36c12; outline-offset: -2px; }
+.annual-elders .annual-current { box-shadow: inset 3px 0 #0f4c78; }
+.annual-carry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 10px;
+  margin: 0 0 12px;
+  padding: 6px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f1f5f9;
+}
 .annual-carry :is(h2, p) { margin: 0; font-size: .9em; }
+.annual-carry small { color: #64748b; font-size: .85em; white-space: nowrap; }
 
 @media (max-width: 600px) {
   .calendar-filter-toolbar .calendar-modes { flex-basis: 100%; }
   .calendar-modes { flex-wrap: wrap; }
   .annual-elders { padding-inline: 10px; }
-  .annual-table { font-size: 13px; }
-  .annual-table tr > :first-child { position: sticky; left: 0; z-index: 1; }
 }
 
 @page iasdpi-annual { size: A4 landscape; margin: 9mm; }
@@ -138,11 +186,18 @@
   }
   .annual-elders h1 { font-size: 16pt; margin: 0 0 6pt; }
   .annual-carry { margin-bottom: 4pt; padding-block: 3pt; }
-  .annual-table-scroll { overflow: visible; }
-  .annual-table { min-width: 0; font-size: 9pt; print-color-adjust: exact; }
-  .annual-table tr { break-inside: avoid; }
-  .annual-table :is(th, td) { padding: 3pt 4pt; }
-  .annual-table tr > :first-child { position: static; }
+  .annual-month-scroll { overflow: visible; padding: 0; }
+  .annual-months { min-width: 0; gap: 4pt; print-color-adjust: exact; }
+  .annual-month-card { break-inside: avoid; border-radius: 4pt; box-shadow: none; }
+  .annual-month-header { min-height: 0; padding: 2pt 5pt; }
+  .annual-month-header h2, .annual-month-owner { font-size: 8pt; }
+  .annual-period { padding: 0 3pt; }
+  .annual-week-grid { padding: 2pt 4pt; gap: 3pt; }
+  .annual-week-slot { gap: 1pt; }
+  .annual-week-label { font-size: 6pt; line-height: 1.1; }
+  .annual-week-card { min-height: 0; padding: 1pt; gap: 1pt; border-radius: 3pt; }
+  .annual-week-name { height: auto; font-size: 7pt; }
+  .annual-week-dates { font-size: 8pt; line-height: 1.1; }
 }
 
 .annual-elders-by-person { margin-top: 20px; }

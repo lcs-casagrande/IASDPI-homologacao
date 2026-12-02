@@ -257,6 +257,26 @@ window.IASDPIScheduleCalendar=(()=>{
    ${cards?`<div class="annual-elder-cards">${cards}</div>`:'<p>Nenhum ancião com escala publicada neste ano.</p>'}
   </section>`;
  }
+ const annualElderColors=new Map([
+  ['elmo carneiro',['#E1EDE5','#285E3E']],
+  ['marcio mendes',['#DDE8FA','#284F91']],
+  ['rosana bianchini',['#F5E1EC','#90345F']],
+  ['samuel ferreira',['#F9E9D3','#925518']],
+  ['raphael moreira',['#DAEFEE','#216963']],
+  ['marcia isabel',['#F9EFCB','#806215']],
+  ['lucas casagrande',['#E8E0F7','#654098']],
+  ['adriano borrego',['#E4E7ED','#49576E']],
+  ['victoria scarpelini',['#F8DFD8','#984735']]
+ ]);
+ function annualPeriodColors(row){
+  if(!row)return '';
+  if(!row.person)return ' style="--period-bg:#FFF5DD;--period-text:#926019"';
+  const name=normalize(row.person).trim();
+  const hash=Array.from(name).reduce((value,letter)=>Math.imul(value^letter.codePointAt(0),16777619),2166136261)>>>0;
+  const hue=hash/4294967296*360;
+  const [background,text]=annualElderColors.get(name)||[`hsl(${hue} 52% 91%)`,`hsl(${hue} 52% 29%)`];
+  return ` style="--period-bg:${background};--period-text:${text}"`;
+ }
  function annualPage(){
   const today=dayNow(),monthName=new Intl.DateTimeFormat('pt-BR',{month:'long',timeZone:'UTC'});
   const church=IASDPIChurches.selected()||'IASD_PI';
@@ -273,19 +293,27 @@ window.IASDPIScheduleCalendar=(()=>{
   }
   const names=[...new Set([...periods.values()].map(row=>row.person).filter(Boolean))].sort(compareNames);
   const person=names.includes(annual.person)?annual.person:'';
-  const period=(row,current=false)=>{
-   const highlighted=person&&row?.person===person;
-   return `<span class="annual-period${highlighted?' annual-match':''}${current?' annual-current':''}"${current?' aria-current="date"':''}>${row?escape(row.person||'A definir'):'Sem publicação'}</span>`;
-  };
+  const periodClass=(row,current)=>`${person&&row?.person===person?' annual-match':''}${current?' annual-current':''}`;
+  const periodName=row=>escape(row?row.person||'A definir':'Sem publicação');
   const shortDate=date=>dateText(date).slice(0,5);
-  const range=(start,end)=>`<small>${shortDate(start)}–${shortDate(end)}</small>`;
+  const range=(start,end)=>shortDate(start)+' – '+shortDate(end);
   const body=months.map(month=>{
    const first=month+'-01',startDay=new Date(first+'T12:00:00Z').getUTCDay();
+   const monthly=periods.get('monthly:'+first),current=today.startsWith(month);
    const weeks=Array.from({length:5},(_,i)=>{
     const start=addDays(first,(7-startDay)%7+7*i),end=addDays(start,6);
-    return start.startsWith(month)?`<td>${period(periods.get('weekly:'+start),today>=start&&today<=end)}${range(start,end)}</td>`:'<td><span aria-label="Sem quinta semana">—</span></td>';
+    const exists=start.startsWith(month),row=exists?periods.get('weekly:'+start):null,isCurrent=exists&&today>=start&&today<=end;
+    return `<li class="annual-week-slot"><span class="annual-week-label">${i+1}ª semana</span>
+     <div class="annual-week-card${periodClass(row,isCurrent)}"${annualPeriodColors(row)}${isCurrent?' aria-current="date"':''}>
+      ${exists?`<span class="annual-week-name"><span>${periodName(row)}</span></span><strong class="annual-week-dates">${range(start,end)}</strong>`:'<span aria-label="Sem quinta semana">—</span>'}
+     </div></li>`;
    });
-   return `<tr><th scope="row"><strong>${escape(monthName.format(new Date(first+'T12:00:00Z')))}</strong>${period(periods.get('monthly:'+first),today.startsWith(month))}</th>${weeks.join('')}</tr>`;
+   return `<article class="annual-month-card" aria-labelledby="annual-month-${month}">
+    <header class="annual-month-header"><h2 id="annual-month-${month}">${escape(monthName.format(new Date(first+'T12:00:00Z')))}</h2>
+     <div class="annual-month-owner"><span>Ancião do mês:</span><span class="annual-period${periodClass(monthly,current)}"${annualPeriodColors(monthly)}${current?' aria-current="date"':''}>${periodName(monthly)}</span></div>
+    </header>
+    <ol class="annual-week-grid">${weeks.join('')}</ol>
+   </article>`;
   }).join('');
   const first=months[0]+'-01';
   const carry=[...periods.values()].filter(row=>row.kind==='weekly'&&row.startDate<first&&row.endDate>=first);
@@ -299,9 +327,12 @@ window.IASDPIScheduleCalendar=(()=>{
    </div>
    ${failed?'<p role="alert">Não foi possível carregar todas as escalas do ano. <button type="button" data-annual-retry>Tentar novamente</button></p>':loading?'<p role="status">Carregando escalas publicadas…</p>':`
     ${periods.size?'':'<p role="status">Nenhuma escala publicada neste ano.</p>'}
-    ${carry.length?`<div class="annual-carry"><h2>Semana iniciada no ano anterior</h2>${carry.map(row=>`<p>${period(row,today>=row.startDate&&today<=row.endDate)} ${range(row.startDate,row.endDate)}</p>`).join('')}</div>`:''}
-    <div class="annual-table-scroll" tabindex="0" role="region" aria-label="Escala anual de anciãos">
-     <table class="annual-table" aria-labelledby="annual-title"><thead><tr><th scope="col">Mês / Ancião mensal</th>${[1,2,3,4,5].map(n=>`<th scope="col">${n}ª semana</th>`).join('')}</tr></thead><tbody>${body}</tbody></table>
+    ${carry.length?`<div class="annual-carry"><h2>Semana iniciada no ano anterior</h2>${carry.map(row=>{
+     const current=today>=row.startDate&&today<=row.endDate;
+     return `<p><span class="annual-period${periodClass(row,current)}"${annualPeriodColors(row)}${current?' aria-current="date"':''}>${periodName(row)}</span> <small>${range(row.startDate,row.endDate)}</small></p>`;
+    }).join('')}</div>`:''}
+    <div class="annual-month-scroll" tabindex="0" role="region" aria-label="Escala anual de anciãos">
+     <div class="annual-months">${body}</div>
     </div>
     ${annualElderCards(periods,names,first,monthName)}`}
    </section>`;
@@ -314,9 +345,9 @@ window.IASDPIScheduleCalendar=(()=>{
   }
   if(e.target.id!=='annual-person')return;
   annual.person=e.target.value;
-  const scrollLeft=document.querySelector('.annual-table-scroll')?.scrollLeft||0;
+  const scrollLeft=document.querySelector('.annual-month-scroll')?.scrollLeft||0;
   redraw('annual-person');
-  document.querySelector('.annual-table-scroll')?.scrollTo(scrollLeft,0);
+  document.querySelector('.annual-month-scroll')?.scrollTo(scrollLeft,0);
  });
  document.addEventListener('click',e=>{
   if(e.target.closest('[data-annual-print]'))window.print();
