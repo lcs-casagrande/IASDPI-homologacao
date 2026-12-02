@@ -202,6 +202,34 @@ window.IASDPIScheduleCalendar=(()=>{
  function annualMonths(){
   return Array.from({length:12},(_,i)=>annual.year+'-'+String(i+1).padStart(2,'0'));
  }
+ function annualElderCards(periods,names,first,monthName){
+  const groups=new Map(names.map(name=>[name,{months:[],weeks:[],inherited:[]}]));
+  for(const row of [...periods.values()].sort((a,b)=>a.startDate.localeCompare(b.startDate))){
+   const group=groups.get(row.person);
+   if(!group)continue;
+   if(row.startDate<first){
+    if(row.endDate>=first)group.inherited.push(row);
+   }else if(row.startDate.startsWith(first.slice(0,4))){
+    (row.kind==='monthly'?group.months:group.weeks).push(row);
+   }
+  }
+  const fullRange=row=>dateText(row.startDate)+' a '+dateText(row.endDate);
+  const cards=names.map(name=>{
+   const {months,weeks,inherited}=groups.get(name);
+   const monthList=months.map(row=>monthName.format(new Date(row.startDate+'T12:00:00Z'))).join(', ');
+   return `<article class="annual-elder-card">
+    <h3>${escape(name)}</h3>
+    <p><strong>Meses</strong> · ${escape(monthList||'Nenhum')}</p>
+    <p class="annual-elder-totals">${weeks.length} ${weeks.length===1?'semana':'semanas'} · ${months.length} ${months.length===1?'mês':'meses'} no ano</p>
+    ${weeks.length?`<ol class="annual-elder-weeks" aria-label="Escalas semanais">${weeks.map((row,i)=>`<li><strong>${i+1}ª semana</strong><span>${fullRange(row)}</span></li>`).join('')}</ol>`:''}
+    ${inherited.length?`<div class="annual-elder-inherited"><h4>Do ano anterior</h4>${inherited.map(row=>`<p>${fullRange(row)}</p>`).join('')}</div>`:''}
+   </article>`;
+  }).join('');
+  return `<section class="annual-elders-by-person${cards?' annual-elders-with-cards':''}" aria-labelledby="annual-elders-by-person-title">
+   <h2 id="annual-elders-by-person-title">Escalas por Ancião</h2>
+   ${cards?`<div class="annual-elder-cards">${cards}</div>`:'<p>Nenhum ancião com escala publicada neste ano.</p>'}
+  </section>`;
+ }
  function annualPage(){
   const today=dayNow(),months=annualMonths(),monthName=new Intl.DateTimeFormat('pt-BR',{month:'long',timeZone:'UTC'});
   const currentYear=Number(today.slice(0,4));
@@ -244,7 +272,8 @@ window.IASDPIScheduleCalendar=(()=>{
     ${carry.length?`<div class="annual-carry"><h2>Semana iniciada no ano anterior</h2>${carry.map(row=>`<p>${period(row,today>=row.startDate&&today<=row.endDate)} ${range(row.startDate,row.endDate)}</p>`).join('')}</div>`:''}
     <div class="annual-table-scroll" tabindex="0" role="region" aria-label="Escala anual de anciãos">
      <table class="annual-table" aria-labelledby="annual-title"><thead><tr><th scope="col">Mês / Ancião mensal</th>${[1,2,3,4,5].map(n=>`<th scope="col">${n}ª semana</th>`).join('')}</tr></thead><tbody>${body}</tbody></table>
-    </div>`}
+    </div>
+    ${annualElderCards(periods,names,first,monthName)}`}
    </section>`;
  }
  document.addEventListener('change',e=>{
