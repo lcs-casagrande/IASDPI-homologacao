@@ -204,6 +204,8 @@ window.IASDPIScheduleCalendar=(()=>{
  }
  function annualPage(){
   const today=dayNow(),months=annualMonths(),monthName=new Intl.DateTimeFormat('pt-BR',{month:'long',timeZone:'UTC'});
+  const currentYear=Number(today.slice(0,4));
+  const years=Array.from({length:11},(_,i)=>currentYear-5+i);
   const feeds=months.map(month=>IASDPIPortalAccess.feed(month));
   const loading=feeds.some(feed=>feed.phase==='loading'),failed=feeds.some(feed=>feed.phase==='error');
   const periods=new Map();
@@ -233,7 +235,7 @@ window.IASDPIScheduleCalendar=(()=>{
    ${modeControls()}
    <h1 id="annual-title">Visão Anual de Ancionato · ${annual.year}</h1>
    <div class="annual-controls">
-    <form id="annual-year-form"><label>Ano <input id="annual-year" name="year" type="number" min="1001" max="9998" step="1" required value="${annual.year}"></label><button type="submit">Ver ano</button></form>
+    <label>Ano <select id="annual-year">${years.map(year=>`<option value="${year}"${year===annual.year?' selected':''}>${year}</option>`).join('')}</select></label>
     <label>Ancião <select id="annual-person"${loading||failed?' disabled':''}><option value="">Todos</option>${names.map(name=>`<option value="${escape(name)}"${name===person?' selected':''}>${escape(name)}</option>`).join('')}</select></label>
     <button type="button" data-annual-print${loading||failed?' disabled':''}>Imprimir / Salvar em PDF</button>
    </div>
@@ -245,16 +247,12 @@ window.IASDPIScheduleCalendar=(()=>{
     </div>`}
    </section>`;
  }
- document.addEventListener('submit',e=>{
-  if(e.target.id!=='annual-year-form')return;
-  e.preventDefault();
-  e.stopPropagation();
-  const year=e.target.elements.year.valueAsNumber;
-  if(!Number.isInteger(year)||year<1001||year>9998)return;
-  annual.year=year;
-  redraw('annual-year');
- },true);
  document.addEventListener('change',e=>{
+  if(e.target.id==='annual-year'){
+   annual.year=Number(e.target.value);
+   redraw('annual-year');
+   return;
+  }
   if(e.target.id!=='annual-person')return;
   annual.person=e.target.value;
   const scrollLeft=document.querySelector('.annual-table-scroll')?.scrollLeft||0;
