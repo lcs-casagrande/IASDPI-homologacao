@@ -149,24 +149,61 @@
 .annual-elders-by-person h2 { margin: 0 0 10px; }
 .annual-elder-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .annual-elder-card {
-  padding: 10px 12px;
-  border: 1px solid var(--line, #d6dfe5);
-  border-radius: 8px;
-  background: #f5f8fa;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fff;
+  color: #1f2937;
+  box-shadow: 0 2px 8px #1f29370a;
 }
 .annual-elder-card :is(h3, h4, p) { margin: 0; }
-.annual-elder-card h3 { margin-bottom: 4px; }
-.annual-elder-totals { color: var(--muted, #52616c); font-size: .9em; }
-.annual-elder-weeks { list-style: none; margin: 6px 0 0; padding: 0; }
-.annual-elder-weeks li {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 8px;
-  border-top: 1px solid var(--line, #d6dfe5);
-  padding-block: 3px;
+.annual-elder-card-heading { padding-bottom: 10px; border-bottom: 1px solid #e5e7eb; }
+.annual-elder-card h3 { font-weight: 700; margin-bottom: 3px; }
+.annual-elder-totals, .annual-elder-range { color: #6b7280; font-size: .875em; }
+.annual-elder-timeline {
+  position: relative;
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
 }
-.annual-elder-weeks li span { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.annual-elder-inherited { margin-top: 8px; padding-inline-start: 8px; border-inline-start: 2px solid var(--blue, #0f4c78); }
+.annual-elder-period {
+  position: relative;
+  padding-inline-start: 20px;
+  padding-bottom: 12px;
+}
+.annual-elder-period:last-child { padding-bottom: 0; }
+.annual-elder-period::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 4px;
+  top: .65em;
+  height: 100%;
+  width: 1px;
+  background: #d1d5db;
+}
+.annual-elder-period:last-child::before { display: none; }
+.annual-elder-period::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: calc(.65em - 4px);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #5288cb;
+}
+.annual-elder-period[data-period-kind="monthly"]::after { background: #9367c8; }
+.annual-elder-period-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.annual-elder-period-heading strong { text-transform: capitalize; }
+.annual-elder-period-heading span { color: #7044a3; font-size: .8em; font-weight: 600; }
+.annual-elder-range { display: block; line-height: 1.35; overflow-wrap: anywhere; }
+.annual-elder-inherited { margin-top: 10px; }
+.annual-elder-inherited h4 { color: #6b7280; font-size: .8em; }
+.annual-elder-inherited .annual-elder-timeline { margin-top: 4px; }
+@media (hover: hover) {
+  .annual-elder-card:hover { border-color: #d1d5db; box-shadow: 0 4px 14px #1f293714; }
+}
 
 @media screen and (max-width: 600px) {
   .annual-elder-cards { grid-template-columns: minmax(0, 1fr); }
@@ -174,6 +211,9 @@
 @media print {
   .annual-elders-with-cards { break-before: page; margin-top: 0; }
   .annual-elder-cards { gap: 6pt; font-size: 9pt; }
-  .annual-elder-card { break-inside: avoid; padding: 5pt 6pt; }
-  .annual-elder-weeks li { padding-block: 1pt; }
+  .annual-elder-card { break-inside: avoid; padding: 5pt 6pt; box-shadow: none; print-color-adjust: exact; }
+  .annual-elder-card-heading { padding-bottom: 4pt; }
+  .annual-elder-timeline { margin-top: 4pt; }
+  .annual-elder-period { padding-bottom: 3pt; }
+  .annual-elder-inherited { margin-top: 4pt; }
 }

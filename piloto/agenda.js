@@ -227,16 +227,29 @@ window.IASDPIScheduleCalendar=(()=>{
     (row.kind==='monthly'?group.months:group.weeks).push(row);
    }
   }
-  const fullRange=row=>dateText(row.startDate)+' a '+dateText(row.endDate);
+  const monthOf=date=>monthName.format(new Date(date+'T12:00:00Z'));
+  const range=({startDate,endDate})=>{
+   const [startYear,startMonth,startDay]=startDate.split('-');
+   const [endYear,endMonth,endDay]=endDate.split('-');
+   if(startYear!==endYear)return startDay+' de '+monthOf(startDate)+'/'+startYear+' a '+endDay+' de '+monthOf(endDate)+'/'+endYear;
+   const start=startMonth===endMonth?startDay:startDay+' de '+monthOf(startDate);
+   return start+' a '+endDay+' de '+monthOf(endDate);
+  };
+  const timeline=rows=>rows.length?`<ol class="annual-elder-timeline">${rows.map(row=>`
+   <li class="annual-elder-period" data-period-kind="${row.kind}">
+    <div class="annual-elder-period-heading"><strong>${escape(monthOf(row.startDate))}</strong>${row.kind==='monthly'?'<span>Escala mensal</span>':''}</div>
+    <span class="annual-elder-range">${escape(range(row))}</span>
+   </li>`).join('')}</ol>`:'';
   const cards=names.map(name=>{
    const {months,weeks,inherited}=groups.get(name);
-   const monthList=months.map(row=>monthName.format(new Date(row.startDate+'T12:00:00Z'))).join(', ');
+   const ordered=[...months,...weeks].sort((a,b)=>a.startDate.localeCompare(b.startDate));
    return `<article class="annual-elder-card">
-    <h3>${escape(name)}</h3>
-    <p><strong>Meses</strong> · ${escape(monthList||'Nenhum')}</p>
-    <p class="annual-elder-totals">${weeks.length} ${weeks.length===1?'semana':'semanas'} · ${months.length} ${months.length===1?'mês':'meses'} no ano</p>
-    ${weeks.length?`<ol class="annual-elder-weeks" aria-label="Escalas semanais">${weeks.map((row,i)=>`<li><strong>${i+1}ª semana</strong><span>${fullRange(row)}</span></li>`).join('')}</ol>`:''}
-    ${inherited.length?`<div class="annual-elder-inherited"><h4>Do ano anterior</h4>${inherited.map(row=>`<p>${fullRange(row)}</p>`).join('')}</div>`:''}
+    <div class="annual-elder-card-heading">
+     <h3>${escape(name)}</h3>
+     <p class="annual-elder-totals">${annual.year} · ${weeks.length} ${weeks.length===1?'semana':'semanas'} · ${months.length} ${months.length===1?'mês':'meses'}</p>
+    </div>
+    ${inherited.length?`<div class="annual-elder-inherited"><h4>Do ano anterior</h4>${timeline(inherited)}</div>`:''}
+    ${timeline(ordered)}
    </article>`;
   }).join('');
   return `<section class="annual-elders-by-person${cards?' annual-elders-with-cards':''}" aria-labelledby="annual-elders-by-person-title">
