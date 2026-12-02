@@ -231,9 +231,12 @@ window.IASDPIScheduleCalendar=(()=>{
   </section>`;
  }
  function annualPage(){
-  const today=dayNow(),months=annualMonths(),monthName=new Intl.DateTimeFormat('pt-BR',{month:'long',timeZone:'UTC'});
-  const currentYear=Number(today.slice(0,4));
-  const years=Array.from({length:11},(_,i)=>currentYear-5+i);
+  const today=dayNow(),monthName=new Intl.DateTimeFormat('pt-BR',{month:'long',timeZone:'UTC'});
+  const church=IASDPIChurches.selected()||'IASD_PI';
+  const years=window.IASDPIConfig.publishedElderYears?.[church]||[];
+  if(!years.length)return `<section class="panel annual-elders">${modeControls()}<h1>Visão Anual de Ancionato</h1><p>Nenhum ano com escala publicada.</p></section>`;
+  if(!years.includes(annual.year))annual.year=years.at(-1);
+  const months=annualMonths();
   const feeds=months.map(month=>IASDPIPortalAccess.feed(month));
   const loading=feeds.some(feed=>feed.phase==='loading'),failed=feeds.some(feed=>feed.phase==='error');
   const periods=new Map();
