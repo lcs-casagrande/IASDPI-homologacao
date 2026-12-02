@@ -108,14 +108,16 @@ window.IASDPIScheduleCalendar=(()=>{
  const departments=()=>[...new Set([...Object.keys(colors),...data().map(r=>r.department)])].sort((a,b)=>a.localeCompare(b,'pt-BR'));
  const active=d=>ui.departments===null||ui.departments.has(d);
  const unified=()=>window.IASDPIEvents?.enabled()===true;
- const annual={year:Number(dayNow().slice(0,4)),person:''};
- const refine={mode:'home',departments:new Set(),people:new Set(),scopes:new Set(),panel:false,open:null,search:''};
+ const annual={year:null,person:''};
+ const defaultEventScope='local',defaultScaleDepartment='Ancionato';
+ const refine={mode:'all',departments:new Set(),scaleDepartments:new Set([defaultScaleDepartment]),people:new Set(),scopes:new Set([defaultEventScope]),panel:false,open:null,search:''};
  const publicGuest=()=>window.IASDPIConfig?.calendarPrivacyEnabled&&!IASDPIAuth.identityKey();
  const normalize=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
  const chosen=(set,value)=>!set.size||set.has(value);
  const eventDepartment=e=>e.department_name||e.department||'';
  const scopeOptions=[['department','Departamento'],['local','Igreja Local'],['distrito','Distrito'],['apl','APL'],['ucb','UCB'],['dsa','DSA']];
- const showsScopeFilter=()=>refine.mode!=='scales';
+ const showsScopeFilter=()=>refine.mode==='all'||refine.mode==='events';
+ const showsScaleFilter=()=>refine.mode==='all'||refine.mode==='scales';
  function eventScope(e){
   return String(e.scope_code||'').trim().toLowerCase()||'local';
  }
@@ -126,31 +128,43 @@ window.IASDPIScheduleCalendar=(()=>{
    ? e.program_category==='departmental'||(!e.program_category&&e.category==='department')
    : eventScope(e)===scope);
  }
- const matches=r=>unified()?(refine.mode==='home'?r.department==='Ancionato':refine.mode!=='events'&&chosen(refine.departments,r.department)&&(refine.mode!=='scales'||chosen(refine.people,r.person||'__unassigned__'))):active(r.department)&&(ui.person==='all'||(r.person||'__unassigned__')===ui.person);
+ const matches=r=>unified()?showsScaleFilter()&&chosen(refine.scaleDepartments,r.department)&&(refine.mode!=='scales'||chosen(refine.people,r.person||'__unassigned__')):active(r.department)&&(ui.person==='all'||(r.person||'__unassigned__')===ui.person);
  function filterOptions(){
   const events=window.IASDPIEvents?.allRows(ui.month)||[],rows=data();
-  return {departments:[...new Set([...departments(),...events.map(eventDepartment),...refine.departments].filter(d=>d&&(!publicGuest()||d==='Ancionato'||showsScopeFilter()&&events.some(e=>eventDepartment(e)===d))))].sort((a,b)=>a.localeCompare(b,'pt-BR')).map(v=>[v,v]),
+  const options=values=>[...new Set(values.filter(Boolean))].sort(compareNames).map(value=>[value,value]);
+  return {departments:options([...events.map(eventDepartment),...refine.departments]),
+   scaleDepartments:options([...(publicGuest()?['Ancionato']:departments()),...refine.scaleDepartments]),
    people:[...new Set([...rows.map(r=>r.person||(r.role?'__unassigned__':null)),...refine.people].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR')).map(v=>[v,v==='__unassigned__'?'A definir':v]),
    scopes:scopeOptions};
  }
- function refinements(){return [['departments','Departamento'],...(refine.mode==='scales'?[['people','Pessoa']]:[]),...(showsScopeFilter()?[['scopes','Abrangência']]:[])];}
+ function refinements(){return [
+  ...(showsScopeFilter()?[['departments','Departamento do evento'],['scopes','Abrangência']]:[]),
+  ...(showsScaleFilter()?[['scaleDepartments',refine.mode==='all'?'Departamento da escala':'Departamento']]:[]),
+  ...(refine.mode==='scales'?[['people','Pessoa']]:[])
+ ];}
  function filterCount(){return refinements().reduce((sum,[key])=>sum+refine[key].size,0);}
- function clearRefinements(){for(const key of ['departments','people','scopes'])refine[key].clear();refine.search='';refine.open=null;}
+ function clearRefinements(){for(const key of ['departments','scaleDepartments','people','scopes'])refine[key].clear();refine.search='';refine.open=null;}
+ function resetRefinements(){
+  clearRefinements();
+  refine.mode='all';refine.panel=false;
+  refine.scaleDepartments.add(defaultScaleDepartment);
+  refine.scopes.add(defaultEventScope);
+ }
  function multiselect(key,label,options){
   const selected=refine[key];return `<details class="calendar-multiselect" data-refine-list="${key}" ${refine.open===key?'open':''}><summary id="calendar-${key}-summary"><span>${label}</span><span class="calendar-filter-count">${selected.size?selected.size+' selecionado'+(selected.size===1?'':'s'):'Todos'}</span><span aria-hidden="true">⌄</span></summary><div class="calendar-options-panel" role="group" aria-label="${label}">${key==='people'?`<label class="calendar-person-search">Pesquisar pessoas<input type="search" id="calendar-person-search" autocomplete="off" value="${escape(refine.search)}" placeholder="Digite parte do nome"></label><p class="calendar-option-note">Nomes presentes nas escalas autorizadas.</p>`:''}${key==='scopes'?`<button type="button" id="calendar-scopes-all" data-calendar-scope-all aria-pressed="${!selected.size}">Todos</button>`:''}<div class="calendar-options">${options.map(([value,name],i)=>`<label class="calendar-check-option" ${key==='people'&&!normalize(name).includes(normalize(refine.search))?'hidden':''} data-search-name="${escape(normalize(name))}"><input type="checkbox" id="calendar-${key}-${i}" data-calendar-filter="${key}" value="${escape(value)}" ${selected.has(value)?'checked':''}><span>${escape(name)}</span></label>`).join('')}</div>${key==='people'?`<p class="calendar-search-empty" role="status" ${options.some(([,name])=>normalize(name).includes(normalize(refine.search)))?'hidden':''}>Nenhuma pessoa corresponde à pesquisa.</p>`:''}</div></details>`;
  }
  function quickDepartments(){
   if(refine.mode!=='scales')return '';
   const quick=publicGuest()?['Ancionato']:departments();
-  return `<div class="calendar-quick-departments" role="group" aria-label="Filtros rápidos de departamentos"><button type="button" class="calendar-quick-all" data-calendar-quick-all aria-pressed="${refine.departments.size===0}">Todos</button>${quick.map(d=>`<button type="button" class="scale-tag calendar-quick-filter" data-calendar-quick-department="${escape(d)}" data-scale-color="${escape(d)}" aria-pressed="${refine.departments.has(d)}">${icon(d)}<span>${escape(d)}</span>${refine.departments.has(d)?'<span aria-hidden="true">✓</span>':''}</button>`).join('')}</div>`;
+  return `<div class="calendar-quick-departments" role="group" aria-label="Filtros rápidos de departamentos"><button type="button" class="calendar-quick-all" data-calendar-quick-all aria-pressed="${refine.scaleDepartments.size===0}">Todos</button>${quick.map(d=>`<button type="button" class="scale-tag calendar-quick-filter" data-calendar-quick-department="${escape(d)}" data-scale-color="${escape(d)}" aria-pressed="${refine.scaleDepartments.has(d)}">${icon(d)}<span>${escape(d)}</span>${refine.scaleDepartments.has(d)?'<span aria-hidden="true">✓</span>':''}</button>`).join('')}</div>`;
  }
- function modeControls(){return `<div class="calendar-modes" role="group" aria-label="Mostrar no calendário">${[['home','Início'],['all','Tudo'],['scales','Escalas'],['events','Eventos'],...(IASDPIPortalAccess?.enabled()?[['annual','Visão Anual']]:[])].map(([mode,label])=>`<button type="button" id="calendar-mode-${mode}" data-calendar-mode="${mode}" aria-pressed="${refine.mode===mode}">${label}</button>`).join('')}</div>`;}
+ function modeControls(){return `<div class="calendar-modes" role="group" aria-label="Mostrar no calendário">${[['all','Tudo'],['scales','Escalas'],['events','Eventos'],...(IASDPIPortalAccess?.enabled()?[['annual','Visão Anual']]:[])].map(([mode,label])=>`<button type="button" id="calendar-mode-${mode}" data-calendar-mode="${mode}" aria-pressed="${refine.mode===mode}">${label}</button>`).join('')}</div>`;}
  function refinementControls(){
   const options=filterOptions(),count=filterCount(),classified=window.IASDPIEvents.allRows(ui.month).some(e=>e.program_category);
   const chips=refinements().flatMap(([key,label])=>[...refine[key]].map(value=>{const name=options[key].find(([v])=>v===value)?.[1]||value;return `<button type="button" class="calendar-filter-chip" data-calendar-remove="${key}" data-value="${escape(value)}" aria-label="Remover ${escape(label.toLowerCase()+': '+name)}" title="${escape(label+': '+name)}"><span>${escape(name)}</span><span aria-hidden="true">×</span></button>`;})).join('');
   return `<div class="calendar-filter-toolbar">${modeControls()}<button type="button" id="calendar-filters-toggle" aria-expanded="${refine.panel}" aria-controls="calendar-refine-panel" data-calendar-toggle><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18M8 3v6M16 9v6M10 15v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Filtros${count?' ('+count+')':''}</button></div>
    ${quickDepartments()}
-   <section class="calendar-refine-panel" id="calendar-refine-panel" aria-labelledby="calendar-refine-title" ${refine.panel?'':'hidden'}><h3 id="calendar-refine-title">Refinar calendário</h3><div class="calendar-filter-fields">${refinements().map(([key,label])=>multiselect(key,label,options[key])).join('')}</div><p class="calendar-filter-hint">Sem seleção, todas as opções são consideradas.${refine.departments.size?' As atividades estão restritas aos departamentos selecionados.':''}</p>${refine.mode==='events'&&!classified?'<p class="calendar-option-note">Classificação pendente de revisão. Os dados anteriores permanecem preservados.</p>':''}<div class="calendar-filter-actions"><button type="button" data-calendar-clear>Limpar filtros</button><button type="button" data-events-feed-retry="${escape(ui.month)}">Atualizar calendário</button><button type="button" class="primary" data-calendar-done>Concluir</button></div></section>
+   <section class="calendar-refine-panel" id="calendar-refine-panel" aria-labelledby="calendar-refine-title" ${refine.panel?'':'hidden'}><h3 id="calendar-refine-title">Refinar calendário</h3><div class="calendar-filter-fields">${refinements().map(([key,label])=>multiselect(key,label,options[key])).join('')}</div><p class="calendar-filter-hint">Sem seleção, todas as opções são consideradas.</p>${refine.mode==='events'&&!classified?'<p class="calendar-option-note">Classificação pendente de revisão. Os dados anteriores permanecem preservados.</p>':''}<div class="calendar-filter-actions"><button type="button" data-calendar-clear>Limpar filtros</button><button type="button" data-events-feed-retry="${escape(ui.month)}">Atualizar calendário</button><button type="button" class="primary" data-calendar-done>Concluir</button></div></section>
    ${chips?`<div class="calendar-active-filters" role="group" aria-label="Filtros ativos">${chips}</div>`:''}`;
  }
  document.addEventListener('toggle',e=>{const el=e.target;if(!unified()||!el.isConnected||!el.matches('details[data-refine-list]'))return;if(el.open){refine.open=el.dataset.refineList;document.querySelectorAll('details[data-refine-list][open]').forEach(other=>{if(other!==el)other.open=false;});}else if(refine.open===el.dataset.refineList)refine.open=null;},true);
@@ -158,9 +172,9 @@ window.IASDPIScheduleCalendar=(()=>{
  document.addEventListener('change',e=>{const el=e.target;if(!unified()||!el.matches('[data-calendar-filter]'))return;const set=refine[el.dataset.calendarFilter];if(!set)return;if(el.checked)set.add(el.value);else set.delete(el.value);refine.open=el.closest('details').dataset.refineList;redraw(el.id);});
  document.addEventListener('click',e=>{const el=e.target.closest('[data-calendar-scope-all],[data-calendar-quick-all],[data-calendar-quick-department],[data-calendar-mode],[data-calendar-toggle],[data-calendar-done],[data-calendar-clear],[data-calendar-remove]');if(!unified()||!el)return;e.preventDefault();
   if(el.hasAttribute('data-calendar-scope-all')){refine.scopes.clear();refine.open='scopes';redraw(el.id);return;}
-  if(el.hasAttribute('data-calendar-quick-all')){refine.departments.clear();redraw();document.querySelector('[data-calendar-quick-all]')?.focus({preventScroll:true});return;}
-  if(el.dataset.calendarQuickDepartment){const department=el.dataset.calendarQuickDepartment;if(refine.departments.has(department))refine.departments.delete(department);else refine.departments.add(department);redraw();[...document.querySelectorAll('[data-calendar-quick-department]')].find(button=>button.dataset.calendarQuickDepartment===department)?.focus({preventScroll:true});return;}
-  if(el.dataset.calendarMode){refine.mode=el.dataset.calendarMode;if(refine.mode!=='annual'){if(refine.mode!=='scales'){refine.people.clear();refine.search='';}if(!showsScopeFilter())refine.scopes.clear();}refine.open=null;redraw('calendar-mode-'+refine.mode);return;}
+  if(el.hasAttribute('data-calendar-quick-all')){refine.scaleDepartments.clear();redraw();document.querySelector('[data-calendar-quick-all]')?.focus({preventScroll:true});return;}
+  if(el.dataset.calendarQuickDepartment){const department=el.dataset.calendarQuickDepartment;if(refine.scaleDepartments.has(department))refine.scaleDepartments.delete(department);else refine.scaleDepartments.add(department);redraw();[...document.querySelectorAll('[data-calendar-quick-department]')].find(button=>button.dataset.calendarQuickDepartment===department)?.focus({preventScroll:true});return;}
+  if(el.dataset.calendarMode){refine.mode=el.dataset.calendarMode;if(refine.mode!=='annual'){if(refine.mode!=='scales'){refine.people.clear();refine.search='';}}refine.open=null;redraw('calendar-mode-'+refine.mode);return;}
   if(el.hasAttribute('data-calendar-toggle')){refine.panel=!refine.panel;if(!refine.panel)refine.open=null;redraw('calendar-filters-toggle');return;}
   if(el.hasAttribute('data-calendar-done')){refine.panel=false;refine.open=null;redraw('calendar-filters-toggle');return;}
   if(el.hasAttribute('data-calendar-clear')){clearRefinements();redraw('calendar-filters-toggle');return;}
@@ -168,7 +182,7 @@ window.IASDPIScheduleCalendar=(()=>{
  });
  document.addEventListener('keydown',e=>{if(!unified()||e.key!=='Escape')return;const dropdown=e.target.closest('details[data-refine-list]');if(dropdown?.open){dropdown.open=false;refine.open=null;dropdown.querySelector('summary').focus();e.preventDefault();e.stopPropagation();}else if(e.target.closest('#calendar-refine-panel')){refine.panel=false;refine.open=null;redraw('calendar-filters-toggle');e.preventDefault();}});
  document.addEventListener('click',e=>{if(!unified()||!refine.open||e.target.closest('details[data-refine-list]'))return;document.querySelectorAll('details[data-refine-list][open]').forEach(el=>el.open=false);refine.open=null;});
- for(const ev of ['iasdpi-church-changed','iasdpi-auth-changed','iasdpi-identity-ended'])window.addEventListener(ev,()=>{clearRefinements();annual.person='';refine.mode='home';refine.panel=false;});
+ for(const ev of ['iasdpi-church-changed','iasdpi-auth-changed','iasdpi-identity-ended'])window.addEventListener(ev,()=>{resetRefinements();annual.person='';});
  const overlaps=(r,start,end)=>r.startDate?r.startDate<=end&&r.endDate>=start:r.date>=start&&r.date<=end;
  const compareNames=(a,b)=>window.IASDPIScheduleRules?.compareNames(a,b)??String(a||'').localeCompare(String(b||''),'pt-BR',{sensitivity:'base'});
  const sort=rows=>rows.slice().sort((a,b)=>a.date.localeCompare(b.date)||compareNames(a.person||'\uffff',b.person||'\uffff')||compareNames(a.department,b.department)||String(a.id||'').localeCompare(String(b.id||'')));
@@ -390,7 +404,7 @@ window.IASDPIScheduleCalendar=(()=>{
   }catch(error){toast(error.message,true);}
  });
  document.addEventListener('change',e=>{if(!['scale-month','scale-person'].includes(e.target.id))return;try{if(e.target.id==='scale-month')changeMonth(e.target.value);else ui.person=e.target.value;redraw(e.target.id);}catch(error){toast(error.message,true);}});
- function show({month,department}){changeMonth(month);const allowed=department&&(!publicGuest()||department==='Ancionato')?department:null;ui.departments=allowed?new Set([allowed]):null;ui.person='all';if(unified()){clearRefinements();refine.mode=allowed?'scales':'home';refine.departments=allowed?new Set([allowed]):new Set();}}
+ function show({month,department}){changeMonth(month);const allowed=department&&(!publicGuest()||department==='Ancionato')?department:null;ui.departments=allowed?new Set([allowed]):null;ui.person='all';if(unified()){resetRefinements();if(allowed){refine.mode='scales';refine.scaleDepartments=new Set([allowed]);}}}
  return {page,mount,legacy,data,periods,segments,monthDays,dayNow,show,matchesEvent};
 })();
 
