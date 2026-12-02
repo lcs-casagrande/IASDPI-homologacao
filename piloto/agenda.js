@@ -158,6 +158,115 @@ window.IASDPIScheduleCalendar=(()=>{
   const quick=publicGuest()?['Ancionato']:departments();
   return `<div class="calendar-quick-departments" role="group" aria-label="Filtros rápidos de departamentos"><button type="button" class="calendar-quick-all" data-calendar-quick-all aria-pressed="${refine.scaleDepartments.size===0}">Todos</button>${quick.map(d=>`<button type="button" class="scale-tag calendar-quick-filter" data-calendar-quick-department="${escape(d)}" data-scale-color="${escape(d)}" aria-pressed="${refine.scaleDepartments.has(d)}">${icon(d)}<span>${escape(d)}</span>${refine.scaleDepartments.has(d)?'<span aria-hidden="true">✓</span>':''}</button>`).join('')}</div>`;
  }
+ function subscriptionButton(){
+  return `<button type="button" class="calendar-subscribe-button" data-calendar-subscribe><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-9 3v5m-2.5-2.5h5"/></svg>Adicionar ao Google Agenda</button>`;
+ }
+ async function openSubscription(trigger){
+  const endpoint=new URL('/api/calendar.ics',location.origin);
+  const dialog=document.createElement('dialog');
+  dialog.className='calendar-subscribe-dialog';
+  dialog.setAttribute('aria-labelledby','calendar-subscribe-title');
+  const checkbox=(name,value,label)=>`<label><input type="checkbox" name="${name}" value="${escape(value)}"> <span>${escape(label)}</span></label>`;
+  dialog.innerHTML=`<h2 id="calendar-subscribe-title">Conectar ao Google Agenda</h2>
+   <p>Escolha quais programações deseja acompanhar no seu calendário pessoal.</p>
+   <form>
+    <div class="calendar-subscribe-actions"><button type="button" data-select-full>Selecionar tudo</button><button type="button" data-clear-selection>Limpar seleção</button></div>
+    <label class="calendar-subscribe-full"><input type="checkbox" name="full" value="1" checked><span><strong>Calendário completo</strong><small>Todas as programações públicas e escalas publicadas disponíveis.</small></span></label>
+    <details><summary>Abrangência dos eventos</summary><div class="calendar-subscribe-choices">${scopeOptions.filter(([code])=>code!=='department').map(([code,label])=>checkbox('scope',code,label)).join('')}</div></details>
+    <details><summary>Departamentos</summary><div class="calendar-subscribe-choices">${checkbox('department','all','Todos os departamentos')}<div data-subscribe-departments class="calendar-subscribe-choices"></div></div></details>
+    <details><summary>Escalas de Ancionato</summary><div class="calendar-subscribe-choices">${checkbox('elder','weekly','Ancião da semana')}${checkbox('elder','monthly','Ancião do mês')}<p>Selecione pessoas específicas ou deixe os nomes desmarcados para incluir todos os anciãos.</p><div data-subscribe-people class="calendar-subscribe-choices"></div></div></details>
+    <details><summary>Período</summary><label>Período da assinatura <select name="period"><option value="all">Todos os anos disponíveis</option><option value="current">Ano atual</option><option value="next">Ano seguinte</option></select></label></details>
+    <p data-subscribe-options-status role="status">Carregando departamentos e anciãos…</p>
+    <div class="calendar-subscribe-summary"><p data-subscribe-summary aria-live="polite"></p><label>Link de assinatura <input data-subscribe-link type="url" readonly></label><p>O aplicativo de calendário define a frequência de atualização.</p></div>
+    <p data-subscribe-message role="status"></p>
+    <div class="calendar-subscribe-actions calendar-subscribe-footer"><button type="button" data-subscribe-cancel autofocus>Cancelar</button><button type="button" data-subscribe-copy>Copiar link do calendário</button><button type="button" class="primary" data-subscribe-google>Adicionar ao Google Agenda</button></div>
+   </form>`;
+  const form=dialog.querySelector('form'),full=form.elements.full;
+  const link=form.querySelector('[data-subscribe-link]'),message=form.querySelector('[data-subscribe-message]');
+  const selections=name=>[...form.querySelectorAll(`input[name="${name}"]:checked`)];
+  function update(){
+   const groups=['scope','department','elder','person'];
+   const url=new URL(endpoint);
+   const scope=selections('scope'),departments=selections('department'),elders=selections('elder'),people=selections('person');
+   const enabled=full.checked||scope.length||departments.length||elders.length;
+   const period=form.elements.period;
+   const labels=inputs=>inputs.map(i=>i.closest('label').textContent.trim()).join(', ');
+   if(full.checked)url.searchParams.set('full','1');
+   else for(const name of groups){
+    const values=selections(name).map(input=>input.value).sort();
+    if(values.length)url.searchParams.set(name,values.join(','));
+   }
+   if(period.value!=='all')url.searchParams.set('period',period.value);
+   link.value=enabled?url.href:'';
+   const summary=full.checked?'Calendário completo':[
+    scope.length&&'Abrangência: '+labels(scope),
+    departments.length&&'Departamentos: '+labels(departments),
+    elders.length&&labels(elders)+' · '+(people.length?labels(people):'Todos os anciãos')
+   ].filter(Boolean).join(' · ');
+   form.querySelector('[data-subscribe-summary]').textContent=enabled?summary+' · '+period.selectedOptions[0].textContent:'Escolha eventos ou escalas para gerar o link.';
+   for(const button of form.querySelectorAll('[data-subscribe-copy],[data-subscribe-google]'))button.disabled=!enabled;
+  }
+  function setAll(checked){
+   for(const input of form.querySelectorAll('input[type="checkbox"]'))input.checked=false;
+   full.checked=checked;
+   form.elements.period.value='all';
+   message.textContent='';
+   update();
+  }
+  async function copy(){
+   try{await navigator.clipboard.writeText(link.value);return true;}
+   catch{link.focus();link.select();return false;}
+  }
+  form.addEventListener('submit',event=>event.preventDefault());
+  form.addEventListener('change',event=>{
+   message.textContent='';
+   const input=event.target;
+   if(input.name==='full'&&full.checked){
+    for(const item of form.querySelectorAll('input[type="checkbox"]:not([name="full"])'))item.checked=false;
+   }else if(input.type==='checkbox'&&input.name!=='full'){
+    full.checked=false;
+    if(input.name==='department'&&input.checked){
+     for(const item of selections('department'))if(item!==input&&(input.value==='all'||item.value==='all'))item.checked=false;
+    }
+    if(input.name==='person'&&input.checked&&!selections('elder').length){
+     for(const item of form.querySelectorAll('input[name="elder"]'))item.checked=true;
+    }
+   }
+   update();
+  });
+  form.querySelector('[data-select-full]').onclick=()=>setAll(true);
+  form.querySelector('[data-clear-selection]').onclick=()=>setAll(false);
+  form.querySelector('[data-subscribe-cancel]').onclick=()=>dialog.close();
+  form.querySelector('[data-subscribe-copy]').onclick=async()=>{
+   message.textContent=await copy()?'Link copiado.':'Selecione e copie o endereço exibido.';
+  };
+  form.querySelector('[data-subscribe-google]').onclick=async()=>{
+   window.open('https://calendar.google.com/calendar/u/0/r/settings/addbyurl','_blank','noopener,noreferrer');
+   const copied=await copy();
+   message.textContent=(copied?'Link copiado. ':'Copie o endereço exibido. ')+'No Google Agenda, cole em “URL do calendário” e confirme em “Adicionar calendário”.';
+  };
+  const controller=new AbortController();
+  dialog.addEventListener('close',()=>{controller.abort();dialog.remove();(trigger.isConnected?trigger:document.querySelector('[data-calendar-subscribe]'))?.focus({preventScroll:true});},{once:true});
+  document.body.append(dialog);
+  update();
+  dialog.showModal();
+  const optionsStatus=form.querySelector('[data-subscribe-options-status]');
+  try{
+   const optionsUrl=new URL(endpoint);optionsUrl.searchParams.set('format','options');
+   const response=await fetch(optionsUrl,{signal:controller.signal});
+   if(!response.ok)throw Error('Opções indisponíveis.');
+   const {departments,people}=await response.json();
+   form.querySelector('[data-subscribe-departments]').innerHTML=departments.map(({id,name})=>checkbox('department',id,name)).join('');
+   form.querySelector('[data-subscribe-people]').innerHTML=people.map(({id,name})=>checkbox('person',id,name)).join('');
+   optionsStatus.textContent='';
+  }catch(error){
+   if(error.name!=='AbortError')optionsStatus.textContent='Não foi possível listar departamentos e anciãos. Você ainda pode gerar o calendário completo.';
+  }
+ }
+ document.addEventListener('click',e=>{
+  const trigger=e.target.closest('[data-calendar-subscribe]');
+  if(trigger)void openSubscription(trigger);
+ });
  function modeControls(){return `<div class="calendar-modes" role="group" aria-label="Mostrar no calendário">${[['all','Tudo'],['scales','Escalas'],['events','Eventos'],...(IASDPIPortalAccess?.enabled()?[['annual','Visão Anual']]:[])].map(([mode,label])=>`<button type="button" id="calendar-mode-${mode}" data-calendar-mode="${mode}" aria-pressed="${refine.mode===mode}">${label}</button>`).join('')}</div>`;}
  function refinementControls(){
   const options=filterOptions(),count=filterCount(),classified=window.IASDPIEvents.allRows(ui.month).some(e=>e.program_category);
@@ -319,7 +428,7 @@ window.IASDPIScheduleCalendar=(()=>{
   const carry=[...periods.values()].filter(row=>row.kind==='weekly'&&row.startDate<first&&row.endDate>=first);
   return `<section class="panel annual-elders" aria-labelledby="annual-title">
    ${modeControls()}
-   <h1 id="annual-title">Visão Anual de Ancionato · ${annual.year}</h1>
+   <div class="calendar-subscribe-heading"><h1 id="annual-title">Visão Anual de Ancionato · ${annual.year}</h1>${subscriptionButton()}</div>
    <div class="annual-controls">
     <label>Ano <select id="annual-year">${years.map(year=>`<option value="${year}"${year===annual.year?' selected':''}>${year}</option>`).join('')}</select></label>
     <label>Ancião <select id="annual-person"${loading||failed?' disabled':''}><option value="">Todos</option>${names.map(name=>`<option value="${escape(name)}"${name===person?' selected':''}>${escape(name)}</option>`).join('')}</select></label>
@@ -379,7 +488,7 @@ window.IASDPIScheduleCalendar=(()=>{
   }).join('');
   const missing=monthly.filter(r=>!r.person&&r.role),pointCount=monthly.filter(r=>!r.startDate).length,source=officialSource();
   const managementLinks=!window.IASDPIConfig?.initialOperational||window.IASDPIPortalAccess?.can('schedule-build');
-  return `<div class="scale-heading"><div><p class="eyebrow">GESTÃO DE ESCALAS · CONSULTA</p><h1>${eventsEnabled?'Calendário IASDPI':'Calendário de escalas'}</h1></div>${eventsEnabled&&managementLinks?'<a class="button" href="#events" data-page="events">Gestão de Eventos</a>':''}${managementLinks?`<div><a href="#schedule-setup" data-calendar-nav>Cadastros de pessoas e funções</a>${window.IASDPIScheduleManagement?'<a href="#schedule-build" class="button primary" data-calendar-nav>Criar escala</a>':'<button type="button" class="primary" disabled aria-describedby="scale-create-note">Criar escala</button>'}</div>`:''}</div>
+  return `<div class="scale-heading"><div><p class="eyebrow">GESTÃO DE ESCALAS · CONSULTA</p><h1>${eventsEnabled?'Calendário IASDPI':'Calendário de escalas'}</h1></div>${eventsEnabled?subscriptionButton():''}${eventsEnabled&&managementLinks?'<a class="button" href="#events" data-page="events">Gestão de Eventos</a>':''}${managementLinks?`<div><a href="#schedule-setup" data-calendar-nav>Cadastros de pessoas e funções</a>${window.IASDPIScheduleManagement?'<a href="#schedule-build" class="button primary" data-calendar-nav>Criar escala</a>':'<button type="button" class="primary" disabled aria-describedby="scale-create-note">Criar escala</button>'}</div>`:''}</div>
    ${window.IASDPIScheduleUI?.isReview()?'':`<p id="scale-create-note" class="muted">${window.IASDPIScheduleManagement?'Montagem manual disponível para administradores e gestores ministeriais autorizados.':'Criação de escalas em preparação. Nesta etapa não há gravação da Fase B.'}</p>`}
    ${window.IASDPIScheduleUI?.isReview()?'':`<details class="scale-provenance"><summary>Origem das escalas</summary><p>Sonoplastia: 15 registros manuais de outubro/início de novembro de 2026. Comunicação: cinco registros manuais de outubro. Grafias preservadas; sem sincronização automática dessas listas.</p><p>Anciãos: cópia da Agenda oficial${source.syncedAt?' atualizada em '+escape(dateText(source.syncedAt.slice(0,10))):'; atualização não informada'}. Datas finais inclusivas conforme a fonte. Nenhum ancião é inferido nos períodos sem escala.</p><p>Horários não informados; esta consulta não valida conflitos de horário.</p></details>`}
    ${eventsEnabled?IASDPIEvents.controls(ui.month):''}${publicStatus}${!window.IASDPIScheduleUI?.isReview()&&window.IASDPICalendarManagedPeriodsSource?'<p class="muted">Somente publicações confirmadas aparecem aqui. Uma nova revisão em rascunho mantém a última publicação no calendário. Nesta demonstração, as alterações ficam apenas na aba.</p>':''}<section class="panel scale-month-panel"><div class="scale-month-actions"><button type="button" data-scale-action="previous" aria-label="Mês anterior">‹</button><h2 id="scale-month-title">${escape(title)}</h2><button type="button" data-scale-action="next" aria-label="Próximo mês">›</button>${window.IASDPIScheduleUI?.isReview()?IASDPIScheduleUI.monthPicker('scale-month',ui.month):`<label>Mês<input type="month" id="scale-month" value="${ui.month}"></label>`}<button type="button" data-scale-action="today">Hoje</button></div>

@@ -1,0 +1,4 @@
+{
+  "rewrites": [{ "source": "/api/calendar.ics", "destination": "/api/calendar" }],
+  "functions": { "api/calendar.mjs": { "includeFiles": "config.js" } }
+}

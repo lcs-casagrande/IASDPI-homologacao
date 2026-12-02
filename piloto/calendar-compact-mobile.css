@@ -283,3 +283,51 @@
   .annual-elder-period::after { width: 5pt; height: 5pt; top: calc(.65em - 2pt); }
   .annual-elder-inherited { margin-top: 4pt; }
 }
+
+.calendar-subscribe-heading, .calendar-subscribe-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.calendar-subscribe-heading { justify-content: space-between; }
+.calendar-subscribe-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.calendar-subscribe-button svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+.calendar-subscribe-dialog {
+  width: min(620px, calc(100% - 24px));
+  max-height: 88dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: clamp(14px, 4vw, 24px);
+  border: 1px solid #d6dfe5;
+  border-radius: 14px;
+  background: #fff;
+  color: #1e293b;
+  box-shadow: 0 16px 36px #142b4033;
+}
+.calendar-subscribe-dialog::backdrop { background: #142b4066; }
+.calendar-subscribe-dialog h2 { margin-top: 0; }
+.calendar-subscribe-dialog form { display: grid; gap: 10px; }
+.calendar-subscribe-dialog form > p { margin: 0; }
+.calendar-subscribe-dialog form > p:empty { display: none; }
+.calendar-subscribe-dialog details, .calendar-subscribe-summary {
+  border: 1px solid #d6dfe5;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.calendar-subscribe-dialog summary { cursor: pointer; font-weight: 600; }
+.calendar-subscribe-dialog details[open] summary { margin-bottom: 8px; }
+.calendar-subscribe-dialog label:has(input[type="checkbox"]) { display: flex; align-items: flex-start; gap: 8px; margin: 0; }
+.calendar-subscribe-dialog input[type="checkbox"] { width: 17px; height: 17px; flex: none; margin: 3px 0 0; }
+.calendar-subscribe-full small { display: block; color: #52616c; }
+.calendar-subscribe-choices { display: grid; gap: 6px; }
+.calendar-subscribe-choices p, .calendar-subscribe-summary p { margin: 0 0 4px; }
+.calendar-subscribe-summary { background: #f1f5f9; min-width: 0; }
+.calendar-subscribe-summary input { width: 100%; min-width: 0; }
+.calendar-subscribe-footer { justify-content: flex-end; }
+@media (max-width: 600px) {
+  .calendar-subscribe-footer button { flex: 1 1 160px; }
+}
+@media print {
+  .calendar-subscribe-button, .calendar-subscribe-dialog { display: none !important; }
+}
