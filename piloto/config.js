@@ -15,6 +15,7 @@ window.IASDPIConfig = Object.freeze({
   "siteUrl": "https://lcs-casagrande.github.io/IASDPI-homologacao/piloto/",
   "eventsEnabled": true,
   "calendarPrivacyEnabled": true,
+  "publishedElderYears": {"IASD_PI": [2026, 2027]},
   "responsibilityGovernanceEnabled": false,
   "governanceAdministrationEnabled": false,
   "institutionalAccessEnabled": false,

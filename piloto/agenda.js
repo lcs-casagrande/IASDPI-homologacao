@@ -108,13 +108,16 @@ window.IASDPIScheduleCalendar=(()=>{
  const departments=()=>[...new Set([...Object.keys(colors),...data().map(r=>r.department)])].sort((a,b)=>a.localeCompare(b,'pt-BR'));
  const active=d=>ui.departments===null||ui.departments.has(d);
  const unified=()=>window.IASDPIEvents?.enabled()===true;
- const refine={mode:'home',departments:new Set(),people:new Set(),scopes:new Set(),panel:false,open:null,search:''};
+ const annual={year:null,person:''};
+ const defaultEventScope='local',defaultScaleDepartment='Ancionato';
+ const refine={mode:'all',departments:new Set(),scaleDepartments:new Set([defaultScaleDepartment]),people:new Set(),scopes:new Set([defaultEventScope]),panel:false,open:null,search:''};
  const publicGuest=()=>window.IASDPIConfig?.calendarPrivacyEnabled&&!IASDPIAuth.identityKey();
  const normalize=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
  const chosen=(set,value)=>!set.size||set.has(value);
  const eventDepartment=e=>e.department_name||e.department||'';
  const scopeOptions=[['department','Departamento'],['local','Igreja Local'],['distrito','Distrito'],['apl','APL'],['ucb','UCB'],['dsa','DSA']];
- const showsScopeFilter=()=>refine.mode!=='scales';
+ const showsScopeFilter=()=>refine.mode==='all'||refine.mode==='events';
+ const showsScaleFilter=()=>refine.mode==='all'||refine.mode==='scales';
  function eventScope(e){
   return String(e.scope_code||'').trim().toLowerCase()||'local';
  }
@@ -125,30 +128,43 @@ window.IASDPIScheduleCalendar=(()=>{
    ? e.program_category==='departmental'||(!e.program_category&&e.category==='department')
    : eventScope(e)===scope);
  }
- const matches=r=>unified()?(refine.mode==='home'?r.department==='Ancionato':refine.mode!=='events'&&chosen(refine.departments,r.department)&&(refine.mode!=='scales'||chosen(refine.people,r.person||'__unassigned__'))):active(r.department)&&(ui.person==='all'||(r.person||'__unassigned__')===ui.person);
+ const matches=r=>unified()?showsScaleFilter()&&chosen(refine.scaleDepartments,r.department)&&(refine.mode!=='scales'||chosen(refine.people,r.person||'__unassigned__')):active(r.department)&&(ui.person==='all'||(r.person||'__unassigned__')===ui.person);
  function filterOptions(){
   const events=window.IASDPIEvents?.allRows(ui.month)||[],rows=data();
-  return {departments:[...new Set([...departments(),...events.map(eventDepartment),...refine.departments].filter(d=>d&&(!publicGuest()||d==='Ancionato'||showsScopeFilter()&&events.some(e=>eventDepartment(e)===d))))].sort((a,b)=>a.localeCompare(b,'pt-BR')).map(v=>[v,v]),
+  const options=values=>[...new Set(values.filter(Boolean))].sort(compareNames).map(value=>[value,value]);
+  return {departments:options([...events.map(eventDepartment),...refine.departments]),
+   scaleDepartments:options([...(publicGuest()?['Ancionato']:departments()),...refine.scaleDepartments]),
    people:[...new Set([...rows.map(r=>r.person||(r.role?'__unassigned__':null)),...refine.people].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR')).map(v=>[v,v==='__unassigned__'?'A definir':v]),
    scopes:scopeOptions};
  }
- function refinements(){return [['departments','Departamento'],...(refine.mode==='scales'?[['people','Pessoa']]:[]),...(showsScopeFilter()?[['scopes','Abrangência']]:[])];}
+ function refinements(){return [
+  ...(showsScopeFilter()?[['departments','Departamento do evento'],['scopes','Abrangência']]:[]),
+  ...(showsScaleFilter()?[['scaleDepartments',refine.mode==='all'?'Departamento da escala':'Departamento']]:[]),
+  ...(refine.mode==='scales'?[['people','Pessoa']]:[])
+ ];}
  function filterCount(){return refinements().reduce((sum,[key])=>sum+refine[key].size,0);}
- function clearRefinements(){for(const key of ['departments','people','scopes'])refine[key].clear();refine.search='';refine.open=null;}
+ function clearRefinements(){for(const key of ['departments','scaleDepartments','people','scopes'])refine[key].clear();refine.search='';refine.open=null;}
+ function resetRefinements(){
+  clearRefinements();
+  refine.mode='all';refine.panel=false;
+  refine.scaleDepartments.add(defaultScaleDepartment);
+  refine.scopes.add(defaultEventScope);
+ }
  function multiselect(key,label,options){
   const selected=refine[key];return `<details class="calendar-multiselect" data-refine-list="${key}" ${refine.open===key?'open':''}><summary id="calendar-${key}-summary"><span>${label}</span><span class="calendar-filter-count">${selected.size?selected.size+' selecionado'+(selected.size===1?'':'s'):'Todos'}</span><span aria-hidden="true">⌄</span></summary><div class="calendar-options-panel" role="group" aria-label="${label}">${key==='people'?`<label class="calendar-person-search">Pesquisar pessoas<input type="search" id="calendar-person-search" autocomplete="off" value="${escape(refine.search)}" placeholder="Digite parte do nome"></label><p class="calendar-option-note">Nomes presentes nas escalas autorizadas.</p>`:''}${key==='scopes'?`<button type="button" id="calendar-scopes-all" data-calendar-scope-all aria-pressed="${!selected.size}">Todos</button>`:''}<div class="calendar-options">${options.map(([value,name],i)=>`<label class="calendar-check-option" ${key==='people'&&!normalize(name).includes(normalize(refine.search))?'hidden':''} data-search-name="${escape(normalize(name))}"><input type="checkbox" id="calendar-${key}-${i}" data-calendar-filter="${key}" value="${escape(value)}" ${selected.has(value)?'checked':''}><span>${escape(name)}</span></label>`).join('')}</div>${key==='people'?`<p class="calendar-search-empty" role="status" ${options.some(([,name])=>normalize(name).includes(normalize(refine.search)))?'hidden':''}>Nenhuma pessoa corresponde à pesquisa.</p>`:''}</div></details>`;
  }
  function quickDepartments(){
   if(refine.mode!=='scales')return '';
   const quick=publicGuest()?['Ancionato']:departments();
-  return `<div class="calendar-quick-departments" role="group" aria-label="Filtros rápidos de departamentos"><button type="button" class="calendar-quick-all" data-calendar-quick-all aria-pressed="${refine.departments.size===0}">Todos</button>${quick.map(d=>`<button type="button" class="scale-tag calendar-quick-filter" data-calendar-quick-department="${escape(d)}" data-scale-color="${escape(d)}" aria-pressed="${refine.departments.has(d)}">${icon(d)}<span>${escape(d)}</span>${refine.departments.has(d)?'<span aria-hidden="true">✓</span>':''}</button>`).join('')}</div>`;
+  return `<div class="calendar-quick-departments" role="group" aria-label="Filtros rápidos de departamentos"><button type="button" class="calendar-quick-all" data-calendar-quick-all aria-pressed="${refine.scaleDepartments.size===0}">Todos</button>${quick.map(d=>`<button type="button" class="scale-tag calendar-quick-filter" data-calendar-quick-department="${escape(d)}" data-scale-color="${escape(d)}" aria-pressed="${refine.scaleDepartments.has(d)}">${icon(d)}<span>${escape(d)}</span>${refine.scaleDepartments.has(d)?'<span aria-hidden="true">✓</span>':''}</button>`).join('')}</div>`;
  }
+ function modeControls(){return `<div class="calendar-modes" role="group" aria-label="Mostrar no calendário">${[['all','Tudo'],['scales','Escalas'],['events','Eventos'],...(IASDPIPortalAccess?.enabled()?[['annual','Visão Anual']]:[])].map(([mode,label])=>`<button type="button" id="calendar-mode-${mode}" data-calendar-mode="${mode}" aria-pressed="${refine.mode===mode}">${label}</button>`).join('')}</div>`;}
  function refinementControls(){
   const options=filterOptions(),count=filterCount(),classified=window.IASDPIEvents.allRows(ui.month).some(e=>e.program_category);
   const chips=refinements().flatMap(([key,label])=>[...refine[key]].map(value=>{const name=options[key].find(([v])=>v===value)?.[1]||value;return `<button type="button" class="calendar-filter-chip" data-calendar-remove="${key}" data-value="${escape(value)}" aria-label="Remover ${escape(label.toLowerCase()+': '+name)}" title="${escape(label+': '+name)}"><span>${escape(name)}</span><span aria-hidden="true">×</span></button>`;})).join('');
-  return `<div class="calendar-filter-toolbar"><div class="calendar-modes" role="group" aria-label="Mostrar no calendário">${[['home','Início'],['all','Tudo'],['scales','Escalas'],['events','Eventos']].map(([mode,label])=>`<button type="button" id="calendar-mode-${mode}" data-calendar-mode="${mode}" aria-pressed="${refine.mode===mode}">${label}</button>`).join('')}</div><button type="button" id="calendar-filters-toggle" aria-expanded="${refine.panel}" aria-controls="calendar-refine-panel" data-calendar-toggle><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18M8 3v6M16 9v6M10 15v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Filtros${count?' ('+count+')':''}</button></div>
+  return `<div class="calendar-filter-toolbar">${modeControls()}<button type="button" id="calendar-filters-toggle" aria-expanded="${refine.panel}" aria-controls="calendar-refine-panel" data-calendar-toggle><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18M8 3v6M16 9v6M10 15v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Filtros${count?' ('+count+')':''}</button></div>
    ${quickDepartments()}
-   <section class="calendar-refine-panel" id="calendar-refine-panel" aria-labelledby="calendar-refine-title" ${refine.panel?'':'hidden'}><h3 id="calendar-refine-title">Refinar calendário</h3><div class="calendar-filter-fields">${refinements().map(([key,label])=>multiselect(key,label,options[key])).join('')}</div><p class="calendar-filter-hint">Sem seleção, todas as opções são consideradas.${refine.departments.size?' As atividades estão restritas aos departamentos selecionados.':''}</p>${refine.mode==='events'&&!classified?'<p class="calendar-option-note">Classificação pendente de revisão. Os dados anteriores permanecem preservados.</p>':''}<div class="calendar-filter-actions"><button type="button" data-calendar-clear>Limpar filtros</button><button type="button" data-events-feed-retry="${escape(ui.month)}">Atualizar calendário</button><button type="button" class="primary" data-calendar-done>Concluir</button></div></section>
+   <section class="calendar-refine-panel" id="calendar-refine-panel" aria-labelledby="calendar-refine-title" ${refine.panel?'':'hidden'}><h3 id="calendar-refine-title">Refinar calendário</h3><div class="calendar-filter-fields">${refinements().map(([key,label])=>multiselect(key,label,options[key])).join('')}</div><p class="calendar-filter-hint">Sem seleção, todas as opções são consideradas.</p>${refine.mode==='events'&&!classified?'<p class="calendar-option-note">Classificação pendente de revisão. Os dados anteriores permanecem preservados.</p>':''}<div class="calendar-filter-actions"><button type="button" data-calendar-clear>Limpar filtros</button><button type="button" data-events-feed-retry="${escape(ui.month)}">Atualizar calendário</button><button type="button" class="primary" data-calendar-done>Concluir</button></div></section>
    ${chips?`<div class="calendar-active-filters" role="group" aria-label="Filtros ativos">${chips}</div>`:''}`;
  }
  document.addEventListener('toggle',e=>{const el=e.target;if(!unified()||!el.isConnected||!el.matches('details[data-refine-list]'))return;if(el.open){refine.open=el.dataset.refineList;document.querySelectorAll('details[data-refine-list][open]').forEach(other=>{if(other!==el)other.open=false;});}else if(refine.open===el.dataset.refineList)refine.open=null;},true);
@@ -156,9 +172,9 @@ window.IASDPIScheduleCalendar=(()=>{
  document.addEventListener('change',e=>{const el=e.target;if(!unified()||!el.matches('[data-calendar-filter]'))return;const set=refine[el.dataset.calendarFilter];if(!set)return;if(el.checked)set.add(el.value);else set.delete(el.value);refine.open=el.closest('details').dataset.refineList;redraw(el.id);});
  document.addEventListener('click',e=>{const el=e.target.closest('[data-calendar-scope-all],[data-calendar-quick-all],[data-calendar-quick-department],[data-calendar-mode],[data-calendar-toggle],[data-calendar-done],[data-calendar-clear],[data-calendar-remove]');if(!unified()||!el)return;e.preventDefault();
   if(el.hasAttribute('data-calendar-scope-all')){refine.scopes.clear();refine.open='scopes';redraw(el.id);return;}
-  if(el.hasAttribute('data-calendar-quick-all')){refine.departments.clear();redraw();document.querySelector('[data-calendar-quick-all]')?.focus({preventScroll:true});return;}
-  if(el.dataset.calendarQuickDepartment){const department=el.dataset.calendarQuickDepartment;if(refine.departments.has(department))refine.departments.delete(department);else refine.departments.add(department);redraw();[...document.querySelectorAll('[data-calendar-quick-department]')].find(button=>button.dataset.calendarQuickDepartment===department)?.focus({preventScroll:true});return;}
-  if(el.dataset.calendarMode){refine.mode=el.dataset.calendarMode;if(refine.mode!=='scales'){refine.people.clear();refine.search='';}if(!showsScopeFilter())refine.scopes.clear();refine.open=null;redraw('calendar-mode-'+refine.mode);return;}
+  if(el.hasAttribute('data-calendar-quick-all')){refine.scaleDepartments.clear();redraw();document.querySelector('[data-calendar-quick-all]')?.focus({preventScroll:true});return;}
+  if(el.dataset.calendarQuickDepartment){const department=el.dataset.calendarQuickDepartment;if(refine.scaleDepartments.has(department))refine.scaleDepartments.delete(department);else refine.scaleDepartments.add(department);redraw();[...document.querySelectorAll('[data-calendar-quick-department]')].find(button=>button.dataset.calendarQuickDepartment===department)?.focus({preventScroll:true});return;}
+  if(el.dataset.calendarMode){refine.mode=el.dataset.calendarMode;if(refine.mode!=='annual'){if(refine.mode!=='scales'){refine.people.clear();refine.search='';}}refine.open=null;redraw('calendar-mode-'+refine.mode);return;}
   if(el.hasAttribute('data-calendar-toggle')){refine.panel=!refine.panel;if(!refine.panel)refine.open=null;redraw('calendar-filters-toggle');return;}
   if(el.hasAttribute('data-calendar-done')){refine.panel=false;refine.open=null;redraw('calendar-filters-toggle');return;}
   if(el.hasAttribute('data-calendar-clear')){clearRefinements();redraw('calendar-filters-toggle');return;}
@@ -166,7 +182,7 @@ window.IASDPIScheduleCalendar=(()=>{
  });
  document.addEventListener('keydown',e=>{if(!unified()||e.key!=='Escape')return;const dropdown=e.target.closest('details[data-refine-list]');if(dropdown?.open){dropdown.open=false;refine.open=null;dropdown.querySelector('summary').focus();e.preventDefault();e.stopPropagation();}else if(e.target.closest('#calendar-refine-panel')){refine.panel=false;refine.open=null;redraw('calendar-filters-toggle');e.preventDefault();}});
  document.addEventListener('click',e=>{if(!unified()||!refine.open||e.target.closest('details[data-refine-list]'))return;document.querySelectorAll('details[data-refine-list][open]').forEach(el=>el.open=false);refine.open=null;});
- for(const ev of ['iasdpi-church-changed','iasdpi-auth-changed','iasdpi-identity-ended'])window.addEventListener(ev,()=>{clearRefinements();refine.mode='home';refine.panel=false;});
+ for(const ev of ['iasdpi-church-changed','iasdpi-auth-changed','iasdpi-identity-ended'])window.addEventListener(ev,()=>{resetRefinements();annual.person='';});
  const overlaps=(r,start,end)=>r.startDate?r.startDate<=end&&r.endDate>=start:r.date>=start&&r.date<=end;
  const compareNames=(a,b)=>window.IASDPIScheduleRules?.compareNames(a,b)??String(a||'').localeCompare(String(b||''),'pt-BR',{sensitivity:'base'});
  const sort=rows=>rows.slice().sort((a,b)=>a.date.localeCompare(b.date)||compareNames(a.person||'\uffff',b.person||'\uffff')||compareNames(a.department,b.department)||String(a.id||'').localeCompare(String(b.id||'')));
@@ -197,7 +213,151 @@ window.IASDPIScheduleCalendar=(()=>{
   }
   return output.join('');
  }
+ function annualMonths(){
+  return Array.from({length:12},(_,i)=>annual.year+'-'+String(i+1).padStart(2,'0'));
+ }
+ function annualElderCards(periods,names,first,monthName){
+  const groups=new Map(names.map(name=>[name,{months:[],weeks:[],inherited:[]}]));
+  for(const row of [...periods.values()].sort((a,b)=>a.startDate.localeCompare(b.startDate))){
+   const group=groups.get(row.person);
+   if(!group)continue;
+   if(row.startDate<first){
+    if(row.endDate>=first)group.inherited.push(row);
+   }else if(row.startDate.startsWith(first.slice(0,4))){
+    (row.kind==='monthly'?group.months:group.weeks).push(row);
+   }
+  }
+  const monthOf=date=>monthName.format(new Date(date+'T12:00:00Z'));
+  const range=({startDate,endDate})=>{
+   const [startYear,startMonth,startDay]=startDate.split('-');
+   const [endYear,endMonth,endDay]=endDate.split('-');
+   if(startYear!==endYear)return startDay+' de '+monthOf(startDate)+'/'+startYear+' a '+endDay+' de '+monthOf(endDate)+'/'+endYear;
+   const start=startMonth===endMonth?startDay:startDay+' de '+monthOf(startDate);
+   return start+' a '+endDay+' de '+monthOf(endDate);
+  };
+  const timeline=rows=>rows.length?`<ol class="annual-elder-timeline">${rows.map(row=>`
+   <li class="annual-elder-period" data-period-kind="${row.kind}">
+    <div class="annual-elder-period-heading"><strong>${escape(monthOf(row.startDate))}</strong>${row.kind==='monthly'?'<span>Escala mensal</span>':''}</div>
+    <span class="annual-elder-range">${escape(range(row))}</span>
+   </li>`).join('')}</ol>`:'';
+  const cards=names.map(name=>{
+   const {months,weeks,inherited}=groups.get(name);
+   const ordered=[...months,...weeks].sort((a,b)=>a.startDate.localeCompare(b.startDate));
+   return `<article class="annual-elder-card">
+    <div class="annual-elder-card-heading">
+     <h3>${escape(name)}</h3>
+     <p class="annual-elder-totals">${annual.year} · ${weeks.length} ${weeks.length===1?'semana':'semanas'} · ${months.length} ${months.length===1?'mês':'meses'}</p>
+    </div>
+    ${inherited.length?`<div class="annual-elder-inherited"><h4>Do ano anterior</h4>${timeline(inherited)}</div>`:''}
+    ${timeline(ordered)}
+   </article>`;
+  }).join('');
+  return `<section class="annual-elders-by-person${cards?' annual-elders-with-cards':''}" aria-labelledby="annual-elders-by-person-title">
+   <h2 id="annual-elders-by-person-title">Escalas por Ancião</h2>
+   ${cards?`<div class="annual-elder-cards">${cards}</div>`:'<p>Nenhum ancião com escala publicada neste ano.</p>'}
+  </section>`;
+ }
+ const annualElderColors=new Map([
+  ['elmo carneiro',['#E1EDE5','#285E3E']],
+  ['marcio mendes',['#DDE8FA','#284F91']],
+  ['rosana bianchini',['#F5E1EC','#90345F']],
+  ['samuel ferreira',['#F9E9D3','#925518']],
+  ['raphael moreira',['#DAEFEE','#216963']],
+  ['marcia isabel',['#F9EFCB','#806215']],
+  ['lucas casagrande',['#E8E0F7','#654098']],
+  ['adriano borrego',['#E4E7ED','#49576E']],
+  ['victoria scarpelini',['#F8DFD8','#984735']]
+ ]);
+ function annualPeriodColors(row){
+  if(!row)return '';
+  if(!row.person)return ' style="--period-bg:#FFF5DD;--period-text:#926019"';
+  const name=normalize(row.person).trim();
+  const hash=Array.from(name).reduce((value,letter)=>Math.imul(value^letter.codePointAt(0),16777619),2166136261)>>>0;
+  const hue=hash/4294967296*360;
+  const [background,text]=annualElderColors.get(name)||[`hsl(${hue} 52% 91%)`,`hsl(${hue} 52% 29%)`];
+  return ` style="--period-bg:${background};--period-text:${text}"`;
+ }
+ function annualPage(){
+  const today=dayNow(),monthName=new Intl.DateTimeFormat('pt-BR',{month:'long',timeZone:'UTC'});
+  const church=IASDPIChurches.selected()||'IASD_PI';
+  const years=window.IASDPIConfig.publishedElderYears?.[church]||[];
+  if(!years.length)return `<section class="panel annual-elders">${modeControls()}<h1>Visão Anual de Ancionato</h1><p>Nenhum ano com escala publicada.</p></section>`;
+  if(!years.includes(annual.year))annual.year=years.at(-1);
+  const months=annualMonths();
+  const feeds=months.map(month=>IASDPIPortalAccess.feed(month));
+  const loading=feeds.some(feed=>feed.phase==='loading'),failed=feeds.some(feed=>feed.phase==='error');
+  const periods=new Map();
+  for(const {rows} of feeds)for(const row of rows){
+   if(row.department!=='Ancionato'||row.origin!=='Escala publicada no sistema'||!['weekly','monthly'].includes(row.kind)||!validDay(row.startDate)||!validDay(row.endDate))continue;
+   periods.set(row.kind+':'+row.startDate,row);
+  }
+  const names=[...new Set([...periods.values()].map(row=>row.person).filter(Boolean))].sort(compareNames);
+  const person=names.includes(annual.person)?annual.person:'';
+  const periodClass=(row,current)=>`${person&&row?.person===person?' annual-match':''}${current?' annual-current':''}`;
+  const periodName=row=>escape(row?row.person||'A definir':'Sem publicação');
+  const shortDate=date=>dateText(date).slice(0,5);
+  const range=(start,end)=>shortDate(start)+' – '+shortDate(end);
+  const body=months.map(month=>{
+   const first=month+'-01',startDay=new Date(first+'T12:00:00Z').getUTCDay();
+   const monthly=periods.get('monthly:'+first),current=today.startsWith(month);
+   const weeks=Array.from({length:5},(_,i)=>{
+    const start=addDays(first,(7-startDay)%7+7*i),end=addDays(start,6);
+    const exists=start.startsWith(month),row=exists?periods.get('weekly:'+start):null,isCurrent=exists&&today>=start&&today<=end;
+    return `<li class="annual-week-slot"><span class="annual-week-label">${i+1}ª semana</span>
+     <div class="annual-week-card${periodClass(row,isCurrent)}"${annualPeriodColors(row)}${isCurrent?' aria-current="date"':''}>
+      ${exists?`<span class="annual-week-name"><span>${periodName(row)}</span></span><strong class="annual-week-dates">${range(start,end)}</strong>`:'<span aria-label="Sem quinta semana">—</span>'}
+     </div></li>`;
+   });
+   return `<article class="annual-month-card" aria-labelledby="annual-month-${month}">
+    <header class="annual-month-header"><h2 id="annual-month-${month}">${escape(monthName.format(new Date(first+'T12:00:00Z')))}</h2>
+     <div class="annual-month-owner"><span>Ancião do mês:</span><span class="annual-period${periodClass(monthly,current)}"${annualPeriodColors(monthly)}${current?' aria-current="date"':''}>${periodName(monthly)}</span></div>
+    </header>
+    <ol class="annual-week-grid">${weeks.join('')}</ol>
+   </article>`;
+  }).join('');
+  const first=months[0]+'-01';
+  const carry=[...periods.values()].filter(row=>row.kind==='weekly'&&row.startDate<first&&row.endDate>=first);
+  return `<section class="panel annual-elders" aria-labelledby="annual-title">
+   ${modeControls()}
+   <h1 id="annual-title">Visão Anual de Ancionato · ${annual.year}</h1>
+   <div class="annual-controls">
+    <label>Ano <select id="annual-year">${years.map(year=>`<option value="${year}"${year===annual.year?' selected':''}>${year}</option>`).join('')}</select></label>
+    <label>Ancião <select id="annual-person"${loading||failed?' disabled':''}><option value="">Todos</option>${names.map(name=>`<option value="${escape(name)}"${name===person?' selected':''}>${escape(name)}</option>`).join('')}</select></label>
+    <button type="button" data-annual-print${loading||failed?' disabled':''}>Imprimir / Salvar em PDF</button>
+   </div>
+   ${failed?'<p role="alert">Não foi possível carregar todas as escalas do ano. <button type="button" data-annual-retry>Tentar novamente</button></p>':loading?'<p role="status">Carregando escalas publicadas…</p>':`
+    ${periods.size?'':'<p role="status">Nenhuma escala publicada neste ano.</p>'}
+    ${carry.length?`<div class="annual-carry"><h2>Semana iniciada no ano anterior</h2>${carry.map(row=>{
+     const current=today>=row.startDate&&today<=row.endDate;
+     return `<p><span class="annual-period${periodClass(row,current)}"${annualPeriodColors(row)}${current?' aria-current="date"':''}>${periodName(row)}</span> <small>${range(row.startDate,row.endDate)}</small></p>`;
+    }).join('')}</div>`:''}
+    <div class="annual-month-scroll" tabindex="0" role="region" aria-label="Escala anual de anciãos">
+     <div class="annual-months">${body}</div>
+    </div>
+    ${annualElderCards(periods,names,first,monthName)}`}
+   </section>`;
+ }
+ document.addEventListener('change',e=>{
+  if(e.target.id==='annual-year'){
+   annual.year=Number(e.target.value);
+   redraw('annual-year');
+   return;
+  }
+  if(e.target.id!=='annual-person')return;
+  annual.person=e.target.value;
+  const scrollLeft=document.querySelector('.annual-month-scroll')?.scrollLeft||0;
+  redraw('annual-person');
+  document.querySelector('.annual-month-scroll')?.scrollTo(scrollLeft,0);
+ });
+ document.addEventListener('click',e=>{
+  if(e.target.closest('[data-annual-print]'))window.print();
+  if(e.target.closest('[data-annual-retry]')){
+   for(const month of annualMonths())if(IASDPIPortalAccess.feed(month).phase==='error')void IASDPIPortalAccess.refreshFeed(month);
+   redraw();
+  }
+ });
  function page(){
+  if(refine.mode==='annual'&&unified()&&IASDPIPortalAccess?.enabled())return annualPage();
   const publicStatus=window.IASDPIPortalAccess?.enabled()?IASDPIPortalAccess.feedStatus(ui.month):'';
   const rows=data(),filtered=sort(rows.filter(matches)),monthStart=ui.month+'-01',days=monthDays(ui.month),monthEnd=ui.month+'-'+days;
   const eventsEnabled=window.IASDPIEvents?.enabled(),eventRows=eventsEnabled?IASDPIEvents.rows(ui.month):[];
@@ -288,7 +448,7 @@ window.IASDPIScheduleCalendar=(()=>{
   }catch(error){toast(error.message,true);}
  });
  document.addEventListener('change',e=>{if(!['scale-month','scale-person'].includes(e.target.id))return;try{if(e.target.id==='scale-month')changeMonth(e.target.value);else ui.person=e.target.value;redraw(e.target.id);}catch(error){toast(error.message,true);}});
- function show({month,department}){changeMonth(month);const allowed=department&&(!publicGuest()||department==='Ancionato')?department:null;ui.departments=allowed?new Set([allowed]):null;ui.person='all';if(unified()){clearRefinements();refine.mode=allowed?'scales':'home';refine.departments=allowed?new Set([allowed]):new Set();}}
+ function show({month,department}){changeMonth(month);const allowed=department&&(!publicGuest()||department==='Ancionato')?department:null;ui.departments=allowed?new Set([allowed]):null;ui.person='all';if(unified()){resetRefinements();if(allowed){refine.mode='scales';refine.scaleDepartments=new Set([allowed]);}}}
  return {page,mount,legacy,data,periods,segments,monthDays,dayNow,show,matchesEvent};
 })();
 
