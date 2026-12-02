@@ -187,7 +187,7 @@
   .annual-elders h1 { font-size: 16pt; margin: 0 0 6pt; }
   .annual-carry { margin-bottom: 4pt; padding-block: 3pt; }
   .annual-month-scroll { overflow: visible; padding: 0; }
-  .annual-months { min-width: 0; gap: 4pt; print-color-adjust: exact; }
+  .annual-months { min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5pt; print-color-adjust: exact; }
   .annual-month-card { break-inside: avoid; border-radius: 4pt; box-shadow: none; }
   .annual-month-header { min-height: 0; padding: 2pt 5pt; }
   .annual-month-header h2, .annual-month-owner { font-size: 8pt; }
@@ -196,7 +196,7 @@
   .annual-week-slot { gap: 1pt; }
   .annual-week-label { font-size: 6pt; line-height: 1.1; }
   .annual-week-card { min-height: 0; padding: 1pt; gap: 1pt; border-radius: 3pt; }
-  .annual-week-name { height: auto; font-size: 7pt; }
+  .annual-week-name { height: 2.5em; font-size: 7pt; }
   .annual-week-dates { font-size: 8pt; line-height: 1.1; }
 }
 
@@ -265,10 +265,21 @@
 }
 @media print {
   .annual-elders-with-cards { break-before: page; margin-top: 0; }
-  .annual-elder-cards { gap: 6pt; font-size: 9pt; }
+  .annual-elders-by-person h2 { margin-bottom: 6pt; font-size: 14pt; }
+  .annual-elder-cards { gap: 6pt; font-size: 9pt; line-height: 1.25; }
   .annual-elder-card { break-inside: avoid; padding: 5pt 6pt; box-shadow: none; print-color-adjust: exact; }
-  .annual-elder-card-heading { padding-bottom: 4pt; }
+  .annual-elder-card-heading { padding-bottom: 3pt; }
+  .annual-elder-card h3 { font-size: 10pt; margin-bottom: 2pt; }
   .annual-elder-timeline { margin-top: 4pt; }
-  .annual-elder-period { padding-bottom: 3pt; }
+  .annual-elder-period {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 4pt;
+    padding-inline-start: 9pt;
+    padding-bottom: 2pt;
+  }
+  .annual-elder-period::before { inset-inline-start: 2pt; }
+  .annual-elder-period::after { width: 5pt; height: 5pt; top: calc(.65em - 2pt); }
   .annual-elder-inherited { margin-top: 4pt; }
 }
