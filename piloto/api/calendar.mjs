@@ -58,7 +58,11 @@ async function rpc(name, body) {
       apikey: config.supabasePublishableKey, 'Content-Type': 'application/json', 'x-iasdpi-church': church
     }, body: JSON.stringify(body), signal: AbortSignal.timeout(7500)
   });
-  if (!response.ok) throw new Error('Consulta pública indisponível.');
+  if (!response.ok) {
+    const error = new Error('Consulta pública indisponível.');
+    error.status = response.status;
+    throw error;
+  }
   return response.json();
 }
 
@@ -69,7 +73,9 @@ const publicEvent = row => row && row.status === 'published' && row.is_restricte
 const publicElder = row => row && row.department === 'Ancionato' && kinds.includes(row.kind)
   && row.origin === 'Escala publicada no sistema' && typeof row.id === 'string' && row.id
   && validDate(row.date) && validDate(row.startDate) && validDate(row.endDate) && row.startDate <= row.endDate;
-const namesFromEvent = row => [row.department_name, row.organizer_department_name].filter(name => typeof name === 'string' && name.trim());
+const namesFromEvent = (row, departments) => [
+  row.department_name, departments.get(row.department_id), departments.get(row.organizer_department_id)
+].filter(name => typeof name === 'string' && name.trim());
 
 const monthCache = new Map();
 function monthly(name, month) {
@@ -86,18 +92,30 @@ function monthly(name, month) {
 
 async function loadRecords(selection, now) {
   const year = currentYear(now), configured = config.publishedElderYears?.[church] ?? [];
-  const first = selection.period === 'next' ? year + 1 : selection.period === 'current' ? year : Math.min(year, ...configured);
-  const last = selection.period === 'all' ? Math.max(year + 1, ...configured) : first;
-  const getEvents = selection.full || selection.format === 'options' || selection.scopes.size || selection.departments.size;
+  const needsMetadata = selection.format === 'options' || selection.period === 'all' || selection.departments.size;
+  const metadata = needsMetadata ? await monthly('calendar_subscription_metadata', undefined).catch(error => {
+    if (error.status === 404) return null;
+    throw error;
+  }) : null;
+  if (metadata && (!Array.isArray(metadata.departments) || !Array.isArray(metadata.years)
+    || metadata.years.some(value => !Number.isInteger(value) || value < 1000 || value > 9998))) {
+    throw new Error('Metadados públicos inválidos.');
+  }
+  const departments = new Map(metadata?.departments.map(row => [row.id, row.name]) ?? []);
+  const first = Math.min(year, ...configured), last = Math.max(year + 1, ...configured);
+  const years = selection.period === 'all'
+    ? metadata?.years ?? Array.from({ length: last - first + 1 }, (_, i) => first + i)
+    : [year + Number(selection.period === 'next')];
+  const getEvents = selection.format === 'options' ? !metadata : selection.full || selection.scopes.size || selection.departments.size;
   const getElders = selection.full || selection.format === 'options' || selection.elders.size;
   const requests = [];
-  for (let y = first; y <= last; y++) for (let m = 1; m <= 12; m++) {
+  for (const y of years) for (let m = 1; m <= 12; m++) {
     const month = y + '-' + String(m).padStart(2, '0') + '-01';
     if (getEvents) requests.push(['events_published', month]);
     if (getElders) requests.push(['schedule_published', month]);
   }
   const events = new Map(), elders = new Map();
-  const registryRequest = selection.format === 'options' ? rpc('registry_public', {}) : Promise.resolve(null);
+  const registryRequest = selection.format === 'options' && !metadata ? monthly('registry_public', undefined) : Promise.resolve(null);
   const dataRequest = async () => {
     let cursor = 0;
     await Promise.all(Array.from({ length: Math.min(requests.length, 12) }, async () => {
@@ -117,7 +135,7 @@ async function loadRecords(selection, now) {
   };
   const [registry] = await Promise.all([registryRequest, dataRequest()]);
   const ordered = entries => [...entries.values()].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
-  return { events: ordered(events), elders: ordered(elders), registry };
+  return { events: ordered(events), elders: ordered(elders), registry, departments, metadataAvailable: Boolean(metadata) };
 }
 
 const optionNames = names => [...new Set(names.filter(name => typeof name === 'string' && name.trim()))]
@@ -177,7 +195,7 @@ function calendar(selection, records) {
   const events = records.events.filter(row => selection.full || (hasEventFilter
     && (!selection.scopes.size || selection.scopes.has(row.scope_code || 'local'))
     && (!selection.departments.size || selection.departments.has('all')
-      || namesFromEvent(row).some(name => selection.departments.has(shortId(name))))));
+      || namesFromEvent(row, records.departments).some(name => selection.departments.has(shortId(name))))));
   const elders = records.elders.filter(row => selection.full || (selection.elders.has(row.kind)
     && (!selection.people.size || (row.person && selection.people.has(shortId(row.person))))));
   return [
@@ -203,10 +221,11 @@ export default async function handler(req, res) {
     const records = await loadRecords(selection, new Date());
     const body = selection.format === 'options'
       ? JSON.stringify({
-        departments: optionNames([
+        departments: optionNames(records.metadataAvailable ? [...records.departments.values()] : [
           ...(Array.isArray(records.registry?.heads) ? records.registry.heads.map(head => head.department) : []),
-          ...records.events.flatMap(namesFromEvent)
+          ...records.events.flatMap(row => namesFromEvent(row, records.departments))
         ]),
+        metadataAvailable: records.metadataAvailable,
         people: optionNames(records.elders.map(row => row.person))
       })
       : calendar(selection, records);

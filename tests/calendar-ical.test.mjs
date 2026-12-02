@@ -38,6 +38,7 @@ test('iCal uses public data, preserves dates and UIDs, and filters independently
     assert.equal(headers['x-iasdpi-church'], 'IASD_PI');
     const month = JSON.parse(body).p_month;
     const relevant = [day('01-01'), day('02-01')].includes(month);
+    if (url.endsWith('calendar_subscription_metadata')) return new Response(null, { status: 404 });
     if (url.endsWith('registry_public')) return Response.json({ heads: [{ department: 'Ação Social' }, { department: 'Música' }] });
     if (url.endsWith('schedule_published')) {
       return Response.json(relevant ? [schedule, { ...schedule, id: 'elder:2', kind: 'monthly', person: 'João' }] : []);
@@ -91,4 +92,28 @@ test('iCal uses public data, preserves dates and UIDs, and filters independently
   assert.match(revision, /SEQUENCE:2/);
   assert.match(revision, /LOCATION:Novo local/);
   assert.match(revision, /DESCRIPTION:Responsável: Pessoa responsável/);
+});
+
+test('metadata discovers future years and active departments without querying private feeds', async t => {
+  const future = Number(year) + 3;
+  const event = {
+    ...base, id: 'future', date: future + '-02-01', end_date: future + '-02-01',
+    department_name: null, organizer_department_id: 'dept-id', title: 'Evento futuro'
+  };
+  t.mock.method(Date, 'now', () => Date.parse('2090-01-01'));
+  t.mock.method(globalThis, 'fetch', async (url, { body }) => {
+    if (url.endsWith('calendar_subscription_metadata')) {
+      assert.deepEqual(JSON.parse(body), {});
+      return Response.json({ years: [future], departments: [{ id: 'dept-id', name: 'Departamento ativo' }] });
+    }
+    if (url.endsWith('schedule_published')) return Response.json([]);
+    assert.match(url, /events_published$/);
+    return Response.json({ events: JSON.parse(body).p_month === event.date ? [event] : [] });
+  });
+  const options = JSON.parse((await request('/api/calendar.ics?format=options')).body);
+  assert.ok(options.metadataAvailable);
+  assert.deepEqual(options.departments, [{ id: id('Departamento ativo'), name: 'Departamento ativo' }]);
+  const events = entries((await request('/api/calendar.ics?department=' + id('Departamento ativo'))).body);
+  assert.equal(events.length, 1);
+  assert.match(events[0], /SUMMARY:Evento futuro/);
 });

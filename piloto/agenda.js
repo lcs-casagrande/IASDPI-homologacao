@@ -255,10 +255,10 @@ window.IASDPIScheduleCalendar=(()=>{
    const optionsUrl=new URL(endpoint);optionsUrl.searchParams.set('format','options');
    const response=await fetch(optionsUrl,{signal:controller.signal});
    if(!response.ok)throw Error('Opções indisponíveis.');
-   const {departments,people}=await response.json();
+   const {departments,people,metadataAvailable}=await response.json();
    form.querySelector('[data-subscribe-departments]').innerHTML=departments.map(({id,name})=>checkbox('department',id,name)).join('');
    form.querySelector('[data-subscribe-people]').innerHTML=people.map(({id,name})=>checkbox('person',id,name)).join('');
-   optionsStatus.textContent='';
+   optionsStatus.textContent=metadataAvailable?'':'A lista mostra os departamentos disponíveis nas consultas públicas.';
   }catch(error){
    if(error.name!=='AbortError')optionsStatus.textContent='Não foi possível listar departamentos e anciãos. Você ainda pode gerar o calendário completo.';
   }
