@@ -301,7 +301,8 @@
   }
   .scale-month-panel { margin-top: 0; padding-top: 8px; }
   .scale-month-panel .scale-month-actions {
-    grid-template-columns: 40px minmax(0, 1fr) 40px auto;
+    grid-template-columns: 40px minmax(0, 200px) 40px minmax(48px, auto);
+    justify-content: center;
     gap: 4px;
   }
   .scale-month-panel .scale-month-actions h2,
@@ -313,11 +314,20 @@
     clip-path: inset(50%);
   }
   .scale-month-panel .scale-month-actions > :is(.schedule-month-picker, label) { grid-column: 2; grid-row: 1; width: 100%; }
-  .scale-month-panel [data-scale-action="previous"] { grid-column: 1; grid-row: 1; }
-  .scale-month-panel [data-scale-action="next"] { grid-column: 3; grid-row: 1; }
-  .scale-month-panel [data-scale-action="today"] { grid-column: 4; grid-row: 1; }
-  .scale-month-panel .scale-month-actions > button { min-height: 44px; padding: 4px 7px; }
-  .scale-month-panel .schedule-month-trigger { justify-content: center; gap: 4px; padding: 4px 6px; font-size: 13px; }
+  .scale-month-panel .scale-month-actions > button[data-scale-action="previous"] { grid-column: 1; grid-row: 1; }
+  .scale-month-panel .scale-month-actions > button[data-scale-action="next"] { grid-column: 3; grid-row: 1; }
+  .scale-month-panel .scale-month-actions > button[data-scale-action="today"] { grid-column: 4; grid-row: 1; }
+  .scale-month-panel .scale-month-actions > button { min-height: 40px; padding: 2px 6px; white-space: nowrap; }
+  .scale-month-panel .scale-month-actions > button:is([data-scale-action="previous"], [data-scale-action="next"]) {
+    font-size: 22px;
+    line-height: 1;
+  }
+  .scale-month-panel .scale-month-actions > button[data-scale-action="next"] {
+    border-color: #b8cddb;
+    background: #eaf2f7;
+    color: #0f4c78;
+  }
+  .scale-month-panel .schedule-month-trigger { justify-content: center; gap: 4px; padding: 2px 5px; min-height: 40px; font-size: 13px; white-space: nowrap; }
   .scale-month-panel .schedule-month-trigger svg { width: 16px; height: 16px; }
   .scale-month-panel .schedule-month-popup { left: -40px; width: min(280px, calc(100vw - 42px)); max-width: none; }
   .scale-month-panel .calendar-filter-toolbar { gap: 4px; margin: 6px 0; }
