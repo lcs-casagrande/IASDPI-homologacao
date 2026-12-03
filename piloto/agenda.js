@@ -529,8 +529,8 @@ window.IASDPIEvents=(()=>{
  const onDay=(e,day)=>e.date<=day&&e.end_date>=day;
  function category(e){return {general:'Programação Geral',departmental:'Programação Departamental',reserved:'Atividade Reservada'}[e.program_category]||'Classificação pendente de revisão';}
  function gridTitle(title){
-  const abbreviated=title.replace(/^Dia\s+do\s+(?=\S)/i,'D. ').replace(/^Culto\s*[-–—]\s*(?=\S)/i,'C. ');
-  return abbreviated===title?h(title):`<span class="event-title-full">${h(title)}</span><span class="event-title-short">${h(abbreviated)}</span>`;
+  const shortTitle=title.replace(/^Dia\s+do\s+(?=\S)/i,'').replace(/^Culto\s*[-–—]\s*(?=\S)/i,'');
+  return shortTitle===title?h(title):`<span class="event-title-full">${h(title)}</span><span class="event-title-short">${h(shortTitle)}</span>`;
  }
  function chip(e){return `<span class="event-chip event-${e.program_category||'pending'}" title="${h(category(e)+' · '+e.title)}"><span aria-hidden="true">◇</span> ${gridTitle(e.title)}<span class="sr-only"> · ${h(category(e))}</span></span>`;}
  function displayDescription(description){

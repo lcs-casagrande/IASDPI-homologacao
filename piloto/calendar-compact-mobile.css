@@ -3,7 +3,11 @@
     width: 100%;
     table-layout: fixed;
   }
-  .scale-month-panel .scale-calendar th { width: calc(100% / 7); }
+  .scale-month-panel .scale-calendar thead th:nth-child(1) { width: 16%; }
+  .scale-month-panel .scale-calendar thead th:is(:nth-child(2), :nth-child(3), :nth-child(5)) { width: 12%; }
+  .scale-month-panel .scale-calendar thead th:nth-child(4) { width: 15%; }
+  .scale-month-panel .scale-calendar thead th:nth-child(6) { width: 14%; }
+  .scale-month-panel .scale-calendar thead th:nth-child(7) { width: 19%; }
   .scale-month-panel .scale-day { min-height: 34px; padding-block: 2px; }
   .scale-month-panel .scale-number-row td { height: 18px; padding-block: 1px; text-align: center; }
 
