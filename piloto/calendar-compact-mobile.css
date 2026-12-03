@@ -283,3 +283,57 @@
   .annual-elder-period::after { width: 5pt; height: 5pt; top: calc(.65em - 2pt); }
   .annual-elder-inherited { margin-top: 4pt; }
 }
+
+@media (max-width: 600px) {
+  body:has(#app .scale-month-panel) #pilot-connected-banner { display: none; }
+  body:has(#app .scale-month-panel) .portal-header { padding-block: 4px; }
+  #app:has(.scale-month-panel) { padding-top: 8px; }
+  #app:has(.scale-month-panel) .scale-heading { margin-bottom: 6px; gap: 6px; }
+  #app:has(.scale-month-panel) .scale-heading .eyebrow { display: none; }
+  #app:has(.scale-month-panel) .scale-heading h1 { margin: 0; font-size: 20px; }
+  #app:has(.scale-month-panel) .portal-feed-state[data-feed-phase="ready"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .scale-month-panel { margin-top: 0; padding-top: 8px; }
+  .scale-month-panel .scale-month-actions {
+    grid-template-columns: 40px minmax(0, 200px) 40px minmax(48px, auto);
+    justify-content: center;
+    gap: 4px;
+  }
+  .scale-month-panel .scale-month-actions h2,
+  .scale-month-panel .schedule-picker-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .scale-month-panel .scale-month-actions > :is(.schedule-month-picker, label) { grid-column: 2; grid-row: 1; width: 100%; }
+  .scale-month-panel .scale-month-actions > button[data-scale-action="previous"] { grid-column: 1; grid-row: 1; }
+  .scale-month-panel .scale-month-actions > button[data-scale-action="next"] { grid-column: 3; grid-row: 1; }
+  .scale-month-panel .scale-month-actions > button[data-scale-action="today"] { grid-column: 4; grid-row: 1; }
+  .scale-month-panel .scale-month-actions > button { min-height: 40px; padding: 2px 6px; white-space: nowrap; }
+  .scale-month-panel .scale-month-actions > button:is([data-scale-action="previous"], [data-scale-action="next"]) {
+    font-size: 22px;
+    line-height: 1;
+  }
+  .scale-month-panel .scale-month-actions > button[data-scale-action="next"] {
+    border-color: #b8cddb;
+    background: #eaf2f7;
+    color: #0f4c78;
+  }
+  .scale-month-panel .schedule-month-trigger { justify-content: center; gap: 4px; padding: 2px 5px; min-height: 40px; font-size: 13px; white-space: nowrap; }
+  .scale-month-panel .schedule-month-trigger svg { width: 16px; height: 16px; }
+  .scale-month-panel .schedule-month-popup { left: -40px; width: min(280px, calc(100vw - 42px)); max-width: none; }
+  .scale-month-panel .calendar-filter-toolbar { gap: 4px; margin: 6px 0; }
+  .scale-month-panel .calendar-modes { padding: 2px; }
+  .scale-month-panel .calendar-modes button { padding-block: 5px; min-height: 40px; }
+  .scale-month-panel #calendar-filters-toggle { padding: 4px 8px; min-height: 36px; }
+  .scale-month-panel:has(.calendar-refine-panel[hidden]) .calendar-active-filters { display: none; }
+  .scale-month-panel .scale-month-responsibles { margin-top: 4px; }
+}

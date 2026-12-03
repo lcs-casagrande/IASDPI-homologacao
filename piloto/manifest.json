@@ -11,15 +11,15 @@
     "agenda-data.js"
   ],
   "entry": {
-    "bundle": "assets/app-1cc17d215abfc7eb44a0ab3dea2c946854c24eb1a1457077701bffcf5d1aee60.js?v=1cc17d215abfc7eb",
-    "loader": "assets/loader-6e64452b9cfc575b19269fa1a5c9ec9b5c54c4c6a489029aff382625b65690cd.js?v=6e64452b9cfc575b",
+    "bundle": "assets/app-c2c56bb23bf69276e4d295b209ba1d94f70a5a88b2eff044530ec8bbf975f761.js?v=c2c56bb23bf69276",
+    "loader": "assets/loader-1288e1e6c24edf2e3ab86ed03051793ee555720ad54c3313b83cc9affac3d521.js?v=1288e1e6c24edf2e",
     "styles": "assets/styles-d1770435d1805a77e6b936052d76aee6255adbe798ffc02aebf3d8a6798133e6.css?v=d1770435d1805a77",
-    "calendar_compact_mobile": "assets/calendar-compact-mobile-c66dd949a116675c28f71ead228fe8faa53e14f18e2acac2e5e3c0dbd575bea7.css?v=c66dd949a116675c"
+    "calendar_compact_mobile": "assets/calendar-compact-mobile-f8ef9f60d106989f0685a23f688aff3ed5cc66cc595c4ee4120aa66a0107afda.css?v=f8ef9f60d106989f"
   },
-  "source_commit": "bfed66a4b893cd6dd7a007b3f56865b43a080c15",
+  "source_commit": "f3f4e166e5f1e83780eb8deacdecf02f305aea47",
   "source_has_uncommitted_changes": true,
   "files": {
-    "index.html": "f4be559ab6919f35316c2897730a4ac1033a6d38fe92b1af3f381fef793f4928",
+    "index.html": "cb8489986abb82490f23f6f2b999e17684acfc94008210cd5e203ca3e6589f13",
     "styles.css": "7ebbb113c4cdce2f4191303605f43aa21baaacf841f980d9d088244687672a57",
     "config.js": "4dccd61a13f1eef7fdac811d89c3e319eb05e5a71fbfbf829c859e3c6d32301e",
     "churches.js": "91e146ca31fa38c920032a36d5415addd90619cd83d6fefa8961879db606e3ec",
@@ -45,11 +45,11 @@
     "schedule-management.js": "159fea96b32baf489bac7bd5ed23499810c69015aae3d786d5b20d1ddb1a5d14",
     "governance.js": "c1bd8f83ebeb0d1c4550289a7af0c5d2804118ff3049ec61f7a97ebfe57ad3f0",
     "church-portal.js": "2622d80e5705a91c49700ac09fbc48dfbb1bd88176c3f31e6006538e20436e46",
-    "portal-access.js": "5c802a2156abc5e4956e2608456c8cf5788ed3c63bee47c3a72322528cdf07bc",
+    "portal-access.js": "dee993889d7dfb311fbc39ba875b1d71d0248bcde1b5d4cb60278abb991481c9",
     "app.js": "0765b6f53cf20a0b33024ce57ee8d70bdf926378215ccc1d0154419f1fae1798",
     ".nojekyll": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "assets/styles-d1770435d1805a77e6b936052d76aee6255adbe798ffc02aebf3d8a6798133e6.css": "d1770435d1805a77e6b936052d76aee6255adbe798ffc02aebf3d8a6798133e6",
-    "calendar-compact-mobile.css": "c66dd949a116675c28f71ead228fe8faa53e14f18e2acac2e5e3c0dbd575bea7",
+    "calendar-compact-mobile.css": "f8ef9f60d106989f0685a23f688aff3ed5cc66cc595c4ee4120aa66a0107afda",
     "assets/calendar-compact-mobile-dbcc7804601e2db0780307c640424d8ae747aacd54028735c2fe341f73aeeac6.css": "dbcc7804601e2db0780307c640424d8ae747aacd54028735c2fe341f73aeeac6",
     "assets/app-5e85c51329bd8551a8723d0756ba94dd261c6b4815f0adc3377a3a9e7c8a5950.js": "5e85c51329bd8551a8723d0756ba94dd261c6b4815f0adc3377a3a9e7c8a5950",
     "assets/loader-a11de96af95f8f2a1154116e726340d9aab659a0039b407587bea74603f5a79b.js": "a11de96af95f8f2a1154116e726340d9aab659a0039b407587bea74603f5a79b",
@@ -96,7 +96,11 @@
     "assets/app-1cc17d215abfc7eb44a0ab3dea2c946854c24eb1a1457077701bffcf5d1aee60.js": "1cc17d215abfc7eb44a0ab3dea2c946854c24eb1a1457077701bffcf5d1aee60",
     "assets/loader-6e64452b9cfc575b19269fa1a5c9ec9b5c54c4c6a489029aff382625b65690cd.js": "6e64452b9cfc575b19269fa1a5c9ec9b5c54c4c6a489029aff382625b65690cd",
     "assets/calendar-compact-mobile-ce1d8779ff028d148d755cd2473df0538bf25ccf307f7aa0b8f325916a2f8520.css": "ce1d8779ff028d148d755cd2473df0538bf25ccf307f7aa0b8f325916a2f8520",
-    "assets/calendar-compact-mobile-c66dd949a116675c28f71ead228fe8faa53e14f18e2acac2e5e3c0dbd575bea7.css": "c66dd949a116675c28f71ead228fe8faa53e14f18e2acac2e5e3c0dbd575bea7"
+    "assets/calendar-compact-mobile-c66dd949a116675c28f71ead228fe8faa53e14f18e2acac2e5e3c0dbd575bea7.css": "c66dd949a116675c28f71ead228fe8faa53e14f18e2acac2e5e3c0dbd575bea7",
+    "assets/calendar-compact-mobile-264b369e1ae47f3a4d2d1bc8758b95260535983dc5889ccfb43ddafe1844916a.css": "264b369e1ae47f3a4d2d1bc8758b95260535983dc5889ccfb43ddafe1844916a",
+    "assets/app-c2c56bb23bf69276e4d295b209ba1d94f70a5a88b2eff044530ec8bbf975f761.js": "c2c56bb23bf69276e4d295b209ba1d94f70a5a88b2eff044530ec8bbf975f761",
+    "assets/loader-1288e1e6c24edf2e3ab86ed03051793ee555720ad54c3313b83cc9affac3d521.js": "1288e1e6c24edf2e3ab86ed03051793ee555720ad54c3313b83cc9affac3d521",
+    "assets/calendar-compact-mobile-f8ef9f60d106989f0685a23f688aff3ed5cc66cc595c4ee4120aa66a0107afda.css": "f8ef9f60d106989f0685a23f688aff3ed5cc66cc595c4ee4120aa66a0107afda"
   },
   "initial_operation": true,
   "initial_active": true,
