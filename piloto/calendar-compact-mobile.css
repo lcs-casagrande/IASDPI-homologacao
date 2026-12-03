@@ -337,3 +337,9 @@
   .scale-month-panel:has(.calendar-refine-panel[hidden]) .calendar-active-filters { display: none; }
   .scale-month-panel .scale-month-responsibles { margin-top: 4px; }
 }
+
+.scale-calendar .event-title-short { display: none; }
+@media (max-width: 600px) {
+  .scale-calendar .event-title-full { display: none; }
+  .scale-calendar .event-title-short { display: inline; }
+}

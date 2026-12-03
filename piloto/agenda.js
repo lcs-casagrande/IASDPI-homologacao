@@ -205,7 +205,7 @@ window.IASDPIScheduleCalendar=(()=>{
    const lanes=[];
    for(const part of parts.filter(p=>p.record.kind===kind)){let lane=lanes.find(l=>l.at(-1).column+l.at(-1).span<=part.column);if(!lane){lane=[];lanes.push(lane);}lane.push(part);}
    for(const lane of lanes){let cursor=0,cells='';for(const part of lane){const r=part.record;if(part.column>cursor)cells+=`<td colspan="${part.column-cursor}" class="scale-band-gap"></td>`;
-    const content=kind==='event'?`<button type="button" class="scale-band scale-event-band event-chip" data-scale-action="period" data-start-date="${part.from}" data-scale-id="event:${escape(r.id)}" title="${escape(r.title+' · '+dateText(r.startDate)+' a '+dateText(r.endDate))}"><span class="scale-person-name">${escape(r.title)}</span><span class="sr-only"> · ${escape(dateText(r.startDate)+' a '+dateText(r.endDate))}</span></button>`:`<button type="button" class="scale-band scale-${kind}" data-scale-action="period" data-start-date="${part.from}" data-scale-id="${escape(r.id)}" data-scale-kind="${kind}" data-scale-color="Ancionato" data-from="${part.from}" data-to="${part.to}" aria-label="${escape(label(r)+' · '+dateText(r.startDate)+' a '+dateText(r.endDate))}" title="${escape(label(r)+' · '+dateText(r.startDate)+' a '+dateText(r.endDate))}">${icon('Ancionato')}<span class="scale-band-label">${kind==='monthly'?'Mês':'Semana'}:</span><span class="scale-person-name">${escape(personText(r))}</span></button>`;
+    const content=kind==='event'?`<button type="button" class="scale-band scale-event-band event-chip" data-scale-action="period" data-start-date="${part.from}" data-scale-id="event:${escape(r.id)}" aria-label="${escape(r.title+' · '+dateText(r.startDate)+' a '+dateText(r.endDate))}" title="${escape(r.title+' · '+dateText(r.startDate)+' a '+dateText(r.endDate))}"><span class="scale-person-name">${IASDPIEvents.gridTitle(r.title)}</span></button>`:`<button type="button" class="scale-band scale-${kind}" data-scale-action="period" data-start-date="${part.from}" data-scale-id="${escape(r.id)}" data-scale-kind="${kind}" data-scale-color="Ancionato" data-from="${part.from}" data-to="${part.to}" aria-label="${escape(label(r)+' · '+dateText(r.startDate)+' a '+dateText(r.endDate))}" title="${escape(label(r)+' · '+dateText(r.startDate)+' a '+dateText(r.endDate))}">${icon('Ancionato')}<span class="scale-band-label">${kind==='monthly'?'Mês':'Semana'}:</span><span class="scale-person-name">${escape(personText(r))}</span></button>`;
     cells+=`<td colspan="${part.span}" class="scale-band-cell">${content}</td>`;cursor=part.column+part.span;}
     if(cursor<7)cells+=`<td colspan="${7-cursor}" class="scale-band-gap"></td>`;
     output.push(`<tr class="scale-band-row" data-band-kind="${kind}">${cells}</tr>`);
@@ -528,7 +528,11 @@ window.IASDPIEvents=(()=>{
  function rows(month){return allRows(month).filter(e=>IASDPIScheduleCalendar.matchesEvent(e));}
  const onDay=(e,day)=>e.date<=day&&e.end_date>=day;
  function category(e){return {general:'Programação Geral',departmental:'Programação Departamental',reserved:'Atividade Reservada'}[e.program_category]||'Classificação pendente de revisão';}
- function chip(e){return `<span class="event-chip event-${e.program_category||'pending'}" title="${h(category(e)+' · '+e.title)}"><span aria-hidden="true">◇</span> ${h(e.title)}<span class="sr-only"> · ${h(category(e))}</span></span>`;}
+ function gridTitle(title){
+  const abbreviated=title.replace(/^Dia\s+do\s+(?=\S)/i,'D. ').replace(/^Culto\s*[-–—]\s*(?=\S)/i,'C. ');
+  return abbreviated===title?h(title):`<span class="event-title-full">${h(title)}</span><span class="event-title-short">${h(abbreviated)}</span>`;
+ }
+ function chip(e){return `<span class="event-chip event-${e.program_category||'pending'}" title="${h(category(e)+' · '+e.title)}"><span aria-hidden="true">◇</span> ${gridTitle(e.title)}<span class="sr-only"> · ${h(category(e))}</span></span>`;}
  function displayDescription(description){
   return String(description||'')
    .replace(/(^|\n)([ \t]*)Abrangência:[ \t]*(Igreja Local|Distrito|APL|UCB|DSA)(?:[ \t]*\[(?:local|distrito|apl|ucb|dsa)\])?/gi,'$1$2$3')
@@ -653,5 +657,5 @@ window.IASDPIEvents=(()=>{
  for(const name of ['iasdpi-identity-ended','iasdpi-church-changed'])window.addEventListener(name,()=>{s.generation++;s.phase='idle';s.catalog=null;s.values=null;s.row=null;s.dirty.clear();s.owner='';feeds.clear();});
  for(const name of ['iasdpi-auth-changed','iasdpi-role-changed'])window.addEventListener(name,()=>{feeds.clear();if(['schedule-calendar','agendas'].includes(state.page))queueMicrotask(redraw);});
  window.addEventListener('beforeunload',e=>{if(state.page==='events'&&s.dirty.size){e.preventDefault();e.returnValue='';}});
- return {enabled,page,rows,controls,allRows,onDay,chip,details,categoryText:category,sources,same,validDate,refreshFeed,load,canLeave};
+ return {enabled,page,rows,controls,allRows,onDay,chip,gridTitle,details,categoryText:category,sources,same,validDate,refreshFeed,load,canLeave};
 })();
