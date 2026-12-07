@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/bandeira-em-missao",
+      "destination": "/bandeira-em-missao/index.html"
+    }
+  ]
+}
