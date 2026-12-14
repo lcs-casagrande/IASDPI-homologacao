@@ -25,7 +25,9 @@ export function readProgress(value: unknown) {
     const position = /^(1[0-5]|[1-9]):([0-2])$/.exec(key)
     if (!position || !item || !Number.isInteger(item.best) || item.best < 1 || item.best > 3 ||
         !Number.isInteger(item.plays) || item.plays < 1 || item.plays > 2147483647) return null
-    progress.push({ stage: Number(position[1]), challenge: Number(position[2]) + 1, stars: item.best, plays: item.plays })
+    if (item.bestScore != null && (!Number.isInteger(item.bestScore) || item.bestScore < 100 || item.bestScore > 1100)) return null
+    progress.push({ stage: Number(position[1]), challenge: Number(position[2]) + 1,
+      stars: item.best, plays: item.plays, score: item.bestScore ?? null })
   }
   return progress
 }
