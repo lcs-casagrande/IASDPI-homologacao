@@ -108,7 +108,7 @@ window.IASDPIScheduleCalendar=(()=>{
  const departments=()=>[...new Set([...Object.keys(colors),...data().map(r=>r.department)])].sort((a,b)=>a.localeCompare(b,'pt-BR'));
  const active=d=>ui.departments===null||ui.departments.has(d);
  const unified=()=>window.IASDPIEvents?.enabled()===true;
- const annual={year:null,person:''};
+ const annual={year:null,person:'',tab:'elders'};
  const defaultEventScope='local',defaultScaleDepartment='Ancionato';
  const refine={mode:'all',departments:new Set(),scaleDepartments:new Set([defaultScaleDepartment]),people:new Set(),scopes:new Set([defaultEventScope]),panel:false,open:null,search:''};
  const publicGuest=()=>window.IASDPIConfig?.calendarPrivacyEnabled&&!IASDPIAuth.identityKey();
@@ -277,6 +277,41 @@ window.IASDPIScheduleCalendar=(()=>{
   const [background,text]=annualElderColors.get(name)||[`hsl(${hue} 52% 91%)`,`hsl(${hue} 52% 29%)`];
   return ` style="--period-bg:${background};--period-text:${text}"`;
  }
+ function annualTabs(){
+  return `<div class="calendar-modes annual-tabs" role="group" aria-label="Conteúdo da visão anual">
+   ${[['elders','Ancionato'],['events','Eventos']].map(([tab,label])=>`<button type="button" id="annual-tab-${tab}" data-annual-tab="${tab}" aria-pressed="${annual.tab===tab}">${label}</button>`).join('')}
+  </div>`;
+ }
+ function annualYearControl(years){
+  return `<label>Ano <select id="annual-year">${years.map(year=>`<option value="${year}"${year===annual.year?' selected':''}>${year}</option>`).join('')}</select></label>`;
+ }
+ function annualEventsPage(years,months,monthName){
+  const feeds=months.map(month=>IASDPIEvents.feed(month));
+  const failed=feeds.some(feed=>feed.phase==='error'),loading=feeds.some(feed=>feed.phase==='loading');
+  const grouped=new Map(months.map(month=>[month,[]])),events=new Map();
+  if(!failed&&!loading)for(const month of months)for(const event of IASDPIEvents.allRows(month)){
+   if(event.is_restricted!==true&&event.date<=months.at(-1)+'-31'&&event.end_date>=months[0]+'-01')events.set(event.id,event);
+  }
+  for(const event of [...events.values()].sort((a,b)=>a.date.localeCompare(b.date)
+   ||String(a.start_time||'').localeCompare(String(b.start_time||''))||compareNames(a.title,b.title))){
+   grouped.get(event.date<months[0]+'-01'?months[0]:event.date.slice(0,7))?.push(event);
+  }
+  return `<section class="panel annual-elders" aria-labelledby="annual-title">
+   ${modeControls()}
+   <h1 id="annual-title">Visão Anual de Eventos · ${annual.year}</h1>
+   ${annualTabs()}
+   <div class="annual-controls">${annualYearControl(years)}</div>
+   ${failed?'<p role="alert">Não foi possível carregar todos os eventos do ano. <button type="button" data-annual-retry>Tentar novamente</button></p>':loading?'<p role="status">Carregando eventos publicados…</p>':`
+    ${events.size?'':'<p role="status">Nenhum evento publicado neste ano.</p>'}
+    <div class="annual-event-months">${months.map(month=>`<section class="annual-month-card" aria-labelledby="annual-events-${month}">
+     <header class="annual-month-header"><h2 id="annual-events-${month}">${escape(monthName.format(new Date(month+'-01T12:00:00Z')))}</h2></header>
+     ${grouped.get(month).length?`<ul>${grouped.get(month).map(event=>`<li>
+      <span class="annual-event-date">${dateText(event.date)}${event.end_date!==event.date?' – '+dateText(event.end_date):''}</span>
+      <span><strong>${escape(event.title)}</strong>${event.department_name?`<small>${escape(event.department_name)}</small>`:''}</span>
+     </li>`).join('')}</ul>`:'<p>Nenhum evento publicado.</p>'}
+    </section>`).join('')}</div>`}
+  </section>`;
+ }
  function annualPage(){
   const today=dayNow(),monthName=new Intl.DateTimeFormat('pt-BR',{month:'long',timeZone:'UTC'});
   const church=IASDPIChurches.selected()||'IASD_PI';
@@ -284,6 +319,7 @@ window.IASDPIScheduleCalendar=(()=>{
   if(!years.length)return `<section class="panel annual-elders">${modeControls()}<h1>Visão Anual de Ancionato</h1><p>Nenhum ano com escala publicada.</p></section>`;
   if(!years.includes(annual.year))annual.year=years.at(-1);
   const months=annualMonths();
+  if(annual.tab==='events')return annualEventsPage(years,months,monthName);
   const feeds=months.map(month=>IASDPIPortalAccess.feed(month));
   const loading=feeds.some(feed=>feed.phase==='loading'),failed=feeds.some(feed=>feed.phase==='error');
   const periods=new Map();
@@ -320,8 +356,9 @@ window.IASDPIScheduleCalendar=(()=>{
   return `<section class="panel annual-elders" aria-labelledby="annual-title">
    ${modeControls()}
    <h1 id="annual-title">Visão Anual de Ancionato · ${annual.year}</h1>
+   ${annualTabs()}
    <div class="annual-controls">
-    <label>Ano <select id="annual-year">${years.map(year=>`<option value="${year}"${year===annual.year?' selected':''}>${year}</option>`).join('')}</select></label>
+    ${annualYearControl(years)}
     <label>Ancião <select id="annual-person"${loading||failed?' disabled':''}><option value="">Todos</option>${names.map(name=>`<option value="${escape(name)}"${name===person?' selected':''}>${escape(name)}</option>`).join('')}</select></label>
     <button type="button" data-annual-print${loading||failed?' disabled':''}>Imprimir / Salvar em PDF</button>
    </div>
@@ -350,9 +387,12 @@ window.IASDPIScheduleCalendar=(()=>{
   document.querySelector('.annual-month-scroll')?.scrollTo(scrollLeft,0);
  });
  document.addEventListener('click',e=>{
+  const tab=e.target.closest('[data-annual-tab]');
+  if(tab){annual.tab=tab.dataset.annualTab;redraw(tab.id);}
   if(e.target.closest('[data-annual-print]'))window.print();
   if(e.target.closest('[data-annual-retry]')){
-   for(const month of annualMonths())if(IASDPIPortalAccess.feed(month).phase==='error')void IASDPIPortalAccess.refreshFeed(month);
+   const source=annual.tab==='events'?IASDPIEvents:IASDPIPortalAccess;
+   for(const month of annualMonths())if(source.feed(month).phase==='error')void source.refreshFeed(month);
    redraw();
   }
  });
@@ -653,5 +693,5 @@ window.IASDPIEvents=(()=>{
  for(const name of ['iasdpi-identity-ended','iasdpi-church-changed'])window.addEventListener(name,()=>{s.generation++;s.phase='idle';s.catalog=null;s.values=null;s.row=null;s.dirty.clear();s.owner='';feeds.clear();});
  for(const name of ['iasdpi-auth-changed','iasdpi-role-changed'])window.addEventListener(name,()=>{feeds.clear();if(['schedule-calendar','agendas'].includes(state.page))queueMicrotask(redraw);});
  window.addEventListener('beforeunload',e=>{if(state.page==='events'&&s.dirty.size){e.preventDefault();e.returnValue='';}});
- return {enabled,page,rows,controls,allRows,onDay,chip,details,categoryText:category,sources,same,validDate,refreshFeed,load,canLeave};
+ return {enabled,page,rows,controls,allRows,onDay,chip,details,categoryText:category,sources,same,validDate,feed,refreshFeed,load,canLeave};
 })();

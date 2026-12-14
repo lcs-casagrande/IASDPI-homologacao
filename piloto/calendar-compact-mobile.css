@@ -337,3 +337,22 @@
   .scale-month-panel:has(.calendar-refine-panel[hidden]) .calendar-active-filters { display: none; }
   .scale-month-panel .scale-month-responsibles { margin-top: 4px; }
 }
+
+.annual-tabs { width: fit-content; margin-bottom: 12px; }
+.annual-event-months { display: grid; gap: 10px; }
+.annual-event-months ul { margin: 0; padding: 0; list-style: none; }
+.annual-event-months li {
+  display: grid;
+  grid-template-columns: minmax(175px, auto) minmax(0, 1fr);
+  gap: 6px 12px;
+  padding: 8px 12px;
+  overflow-wrap: anywhere;
+}
+.annual-event-months li + li { border-top: 1px solid #e2e8f0; }
+.annual-event-months p { margin: 0; padding: 8px 12px; }
+.annual-event-months small { display: block; }
+.annual-event-date, .annual-event-months small, .annual-event-months p { color: #52616c; }
+.annual-event-date { font-variant-numeric: tabular-nums; font-size: .875em; }
+@media (max-width: 600px) {
+  .annual-event-months li { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
+}
