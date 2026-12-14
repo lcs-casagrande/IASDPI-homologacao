@@ -370,3 +370,12 @@
 .schedule-consultation-dialog form > p:empty { display: none; }
 .schedule-consultation-dialog input { min-height: 44px; }
 .schedule-consultation-dialog::backdrop { background: #142b4066; }
+
+
+.schedule-consultation-dialog .schedule-consultation-password {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.schedule-consultation-password input { width: 100%; min-width: 0; }
+.schedule-consultation-dialog .schedule-consultation-remember { display: flex; gap: 8px; align-items: center; }
+.schedule-consultation-remember input[type="checkbox"] { min-height: 0; width: 18px; height: 18px; }

@@ -6,7 +6,8 @@ const derive = promisify(scrypt);
 const source = readFileSync(new URL('../config.js', import.meta.url), 'utf8');
 const config = JSON.parse(source.slice(source.indexOf('{'), source.lastIndexOf('}') + 1));
 const cookieName = '__Host-iasdpi-schedules';
-const duration = 8 * 60 * 60;
+const sessionDuration = 8 * 60 * 60;
+const rememberedDuration = 30 * 24 * 60 * 60;
 const attempts = new Map();
 
 function matches(a, b) {
@@ -20,13 +21,14 @@ function activeSession(req, secret) {
     .find(value => value.startsWith(cookieName + '='))?.slice(cookieName.length + 1) || '';
   const match = /^(\d{10})\.([\w-]{43})$/.exec(token);
   const now = Math.floor(Date.now() / 1000);
-  return Boolean(match && Number(match[1]) > now && Number(match[1]) <= now + duration
+  return Boolean(match && Number(match[1]) > now && Number(match[1]) <= now + rememberedDuration
     && matches(signature(secret, match[1]), match[2]));
 }
-function setSession(res, secret) {
-  const expires = Math.floor(Date.now() / 1000) + duration;
+function setSession(res, secret, remember = false) {
+  const expires = Math.floor(Date.now() / 1000) + (remember ? rememberedDuration : sessionDuration);
   const token = secret ? expires + '.' + signature(secret, expires) : '';
-  res.setHeader('Set-Cookie', cookieName + '=' + token + '; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=' + (secret ? duration : 0));
+  const maxAge = !secret ? '; Max-Age=0' : remember ? '; Max-Age=' + rememberedDuration : '';
+  res.setHeader('Set-Cookie', cookieName + '=' + token + '; Path=/; HttpOnly; Secure; SameSite=Strict' + maxAge);
 }
 function allowAttempt(req) {
   const now = Date.now();
@@ -62,13 +64,13 @@ export default async function handler(req, res) {
   if (req.method === 'POST') {
     if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'] || '')) return res.status(415).end();
     if (!allowAttempt(req)) return res.status(429).json({ error: 'Muitas tentativas. Aguarde antes de tentar novamente.' });
-    const { login, password } = req.body || {};
+    const { login, password, remember } = req.body || {};
     if (typeof login !== 'string' || login.length > 64 || typeof password !== 'string' || password.length > 128) return res.status(400).end();
     const digest = Buffer.from(await derive(password, Buffer.from(verifier[1], 'hex'), 32)).toString('hex');
     if (!matches(digest, verifier[2]) || login.trim().toLowerCase() !== 'escala') {
       return res.status(401).json({ error: 'Login ou senha inválidos.' });
     }
-    setSession(res, secret);
+    setSession(res, secret, remember === true);
     return res.status(200).json({ authenticated: true });
   }
   if (!authenticated) return res.status(401).end();

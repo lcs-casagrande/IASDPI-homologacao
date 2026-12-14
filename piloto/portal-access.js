@@ -42,10 +42,13 @@ window.IASDPIPortalAccess=(()=>{
   void consultationRequest().then(response=>response.ok?response.json():null)
    .then(data=>{if(data?.authenticated&&!consultation)setConsultation(true);}).catch(()=>{});
  }
- async function consultationLogin(login,password){
-  const response=await consultationRequest({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({login,password})});
+ async function consultationLogin(login,password,remember){
+  const response=await consultationRequest({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({login,password,remember})});
   if(!response.ok){
    const data=await response.json().catch(()=>null);
+   if(response.status===503&&location.hostname!=='local.iasdparadainglesa.com.br'){
+    throw Error('Consulta indisponível neste endereço. Entre pelo calendário oficial.');
+   }
    throw Error(data?.error||'Não foi possível entrar na consulta.');
   }
   setConsultation(true);

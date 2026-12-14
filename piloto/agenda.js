@@ -177,18 +177,30 @@ window.IASDPIScheduleCalendar=(()=>{
   dialog.innerHTML=`<h2 id="schedule-consultation-title">Consultar todas as escalas</h2>
    <form>
     <label>Login <input name="login" maxlength="64" autocomplete="username" required autofocus></label>
-    <label>Senha <input name="password" type="password" maxlength="128" autocomplete="current-password" required></label>
+    <label for="schedule-consultation-password">Senha</label>
+    <div class="schedule-consultation-password">
+     <input id="schedule-consultation-password" name="password" type="password" maxlength="128" autocomplete="current-password" required>
+     <button type="button" data-consultation-password-toggle aria-controls="schedule-consultation-password">Mostrar</button>
+    </div>
+    <label class="schedule-consultation-remember"><input type="checkbox" name="remember"> Manter conectado</label>
     <p role="status"></p>
     <div><button type="button" data-consultation-cancel>Cancelar</button><button type="submit" class="primary">Entrar</button></div>
    </form>`;
   const form=dialog.querySelector('form'),submit=form.querySelector('[type="submit"]');
   dialog.querySelector('[data-consultation-cancel]').onclick=()=>dialog.close();
+  const passwordInput=form.elements.password;
+  const passwordToggle=form.querySelector('[data-consultation-password-toggle]');
+  passwordToggle.onclick=()=>{
+   const show=passwordInput.type==='password';
+   passwordInput.type=show?'text':'password';
+   passwordToggle.textContent=show?'Ocultar':'Mostrar';
+  };
   form.addEventListener('submit',async event=>{
    event.preventDefault();
-   const login=form.elements.login.value,password=form.elements.password.value;
-   form.elements.password.value='';
+   const login=form.elements.login.value,password=passwordInput.value,remember=form.elements.remember.checked;
+   passwordInput.value='';passwordInput.type='password';passwordToggle.textContent='Mostrar';
    submit.disabled=true;
-   try{await IASDPIPortalAccess.consultationLogin(login,password);dialog.close();}
+   try{await IASDPIPortalAccess.consultationLogin(login,password,remember);dialog.close();}
    catch(error){form.querySelector('[role="status"]').textContent=error.message;form.elements.password.focus();}
    finally{submit.disabled=false;}
   });

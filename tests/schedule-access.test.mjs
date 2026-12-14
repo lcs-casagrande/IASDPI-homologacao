@@ -40,7 +40,10 @@ test('schedule access requires a same-origin login and exposes a read-only sessi
   const login = await request('POST','',{}, {login:'Escala',password});
   assert.equal(login.status,200);
   assert.match(login.headers['Set-Cookie'],/HttpOnly; Secure; SameSite=Strict/);
-  const cookie=login.headers['Set-Cookie'].split(';')[0];
+  assert.doesNotMatch(login.headers['Set-Cookie'],/Max-Age/);
+  const remembered=await request('POST','',{}, {login:'Escala',password,remember:true});
+  assert.match(remembered.headers['Set-Cookie'],/Max-Age=2592000/);
+  const cookie=remembered.headers['Set-Cookie'].split(';')[0];
   assert.equal((await request('GET','?month=2027-99',{cookie})).status,400);
   assert.equal((await request('GET','?month=2027-02',{cookie:cookie+'x'})).status,401);
   const result=await request('GET','?month=2027-02',{cookie});
