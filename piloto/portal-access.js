@@ -22,16 +22,51 @@ window.IASDPIPortalAccess=(()=>{
  function loginPage(){return heading('ACESSO MINISTERIAL',window.IASDPIEvents?.enabled()?'Entrar no IASDPI':'Entrar para gerenciar escalas',IASDPIChurches.current()?.name||'Selecione a igreja e entre com sua identidade autorizada.')+`<section class="panel auth-panel">${s.error?`<p role="alert">${h(s.error)}</p><button type="button" data-portal-retry>Tentar novamente</button>`:''}<form id="portal-login-form">${IASDPIChurches.loginSelector()}${IASDPIAuth.loginIdentifierField()}${field('Senha','password','','password',true,'autocomplete="current-password"')}${IASDPIAuth.rememberField()}<button type="submit" class="primary">Entrar</button><p role="status" data-portal-feedback></p></form>${window.IASDPIConfig?.initialOperational?'<p><a href="#forgot-password" data-page="forgot-password">Esqueci minha senha</a></p>':`<p><a href="#access-request" data-page="access-request">Solicitar acesso ou recuperação</a></p>`}<p><a href="#login" data-page="login">Entrar na Cronoanálise</a></p></section>`;}
  function guard(page){if(!enabled()||!memberPages.has(page))return null;if(s.phase==='ready'&&!valid())s.phase='idle';if(s.phase==='idle'){queueMicrotask(ensure);return '<p role="status">Recuperando acesso ministerial…</p>';}if(s.phase==='loading')return '<p role="status">Verificando permissões da igreja…</p>';if(!valid())return loginPage();if(!can(page))return `<section class="panel"><h1>Acesso restrito</h1><p>Você não possui autorização para esta área na igreja selecionada.</p><a href="#church-home" data-page="church-home">Voltar ao início</a></section>`;return null;}
  function workspace(){if(!enabled()||!valid())return '';const selector=switcher();return selector?`<section class="portal-workspace" aria-label="Igreja selecionada">${selector}</section>`:'';}
- function feedKey(month){return church()+':'+month+(window.IASDPIConfig?.calendarPrivacyEnabled?':'+(IASDPIAuth.identityKey()||'public'):'');}
- function feed(month){const key=feedKey(month);if(!feeds.has(key)){feeds.set(key,{phase:'loading',rows:[],error:''});queueMicrotask(()=>refreshFeed(month));}return feeds.get(key);}
+ let consultation=false,consultationChecked=false;
+ const consultationEnabled=()=>window.IASDPIConfig?.initialOperational&&church()==='IASD_PI';
+ const hasConsultation=()=>consultationEnabled()&&consultation;
+ function setConsultation(active){
+  if(consultation===active)return;
+  consultation=active;
+  feeds.clear();
+  window.dispatchEvent(new CustomEvent('iasdpi-schedule-consultation',{detail:active}));
+  redraw();
+ }
+ async function consultationRequest(options,month){
+  const url=month?'/api/schedule-access?'+new URLSearchParams({month}):'/api/schedule-access';
+  return fetch(url,{...options,cache:'no-store',signal:AbortSignal.timeout(10000)});
+ }
+ function restoreConsultation(){
+  if(consultationChecked||!consultationEnabled())return;
+  consultationChecked=true;
+  void consultationRequest().then(response=>response.ok?response.json():null)
+   .then(data=>{if(data?.authenticated&&!consultation)setConsultation(true);}).catch(()=>{});
+ }
+ async function consultationLogin(login,password){
+  const response=await consultationRequest({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({login,password})});
+  if(!response.ok){
+   const data=await response.json().catch(()=>null);
+   throw Error(data?.error||'Não foi possível entrar na consulta.');
+  }
+  setConsultation(true);
+ }
+ async function consultationLogout(){
+  const response=await consultationRequest({method:'DELETE'});
+  if(!response.ok)throw Error('Não foi possível sair da consulta. Tente novamente.');
+  setConsultation(false);
+ }
+ function feedKey(month){return church()+':'+month+(window.IASDPIConfig?.calendarPrivacyEnabled?':'+(IASDPIAuth.identityKey()||(hasConsultation()?'consultation':'public')):'');}
+ function feed(month){restoreConsultation();const key=feedKey(month);if(!feeds.has(key)){feeds.set(key,{phase:'loading',rows:[],error:''});queueMicrotask(()=>refreshFeed(month));}return feeds.get(key);}
  async function refreshFeed(month){const key=feedKey(month),request={phase:'loading',rows:[],error:''};feeds.set(key,request);try{
   if(window.IASDPIConfig?.remoteDisabled===true)throw Error('Conexão preparada; acesso remoto ainda desativado.');
   await window.IASDPIInitialConnection?.check();
   const cfg=IASDPIAuth.config(),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);let result;
   const identity=window.IASDPIConfig?.calendarPrivacyEnabled&&IASDPIAuth.identityKey()?await IASDPIAuth.requireIdentity():null;
-  try{const response=await fetch(cfg.url+IASDPIAuth.rpcPath('/rest/v1/rpc/'+(identity?'iasdpi_schedule_visible':'iasdpi_schedule_published')),{method:'POST',headers:{apikey:cfg.key,'Content-Type':'application/json','x-iasdpi-church':key.split(':')[0],...(identity?{Authorization:'Bearer '+identity.token}:{})},body:JSON.stringify({p_month:month+'-01'}),signal:controller.signal});if(!response.ok)throw Error('Não foi possível carregar as escalas publicadas.');result=await response.json();}finally{clearTimeout(timer);}
+  const useConsultation=!identity&&hasConsultation();
+  try{const response=useConsultation?await consultationRequest(undefined,month):await fetch(cfg.url+IASDPIAuth.rpcPath('/rest/v1/rpc/'+(identity?'iasdpi_schedule_visible':'iasdpi_schedule_published')),{method:'POST',headers:{apikey:cfg.key,'Content-Type':'application/json','x-iasdpi-church':key.split(':')[0],...(identity?{Authorization:'Bearer '+identity.token}:{})},body:JSON.stringify({p_month:month+'-01'}),signal:controller.signal});if(useConsultation&&response.status===401){setConsultation(false);return;}
+   if(!response.ok)throw Error('Não foi possível carregar as escalas publicadas.');result=await response.json();}finally{clearTimeout(timer);}
   if(!Array.isArray(result)||result.some(r=>!r||typeof r.id!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(r.date)||(r.person!=null&&typeof r.person!=='string')||typeof r.department!=='string'||!['Escala publicada no sistema','Histórico manual confirmado'].includes(r.origin)))throw Error('Resposta pública inválida.');
-  if(key!==feedKey(month)||feeds.get(key)!==request||identity&&!IASDPIAuth.identityCurrent(identity.token))return;feeds.set(key,{phase:'ready',rows:(identity?result:result.filter(r=>r.department==='Ancionato')).map(r=>({...r,person:r.person??''})),error:''});
+  if(key!==feedKey(month)||feeds.get(key)!==request||identity&&!IASDPIAuth.identityCurrent(identity.token))return;feeds.set(key,{phase:'ready',rows:(identity||useConsultation?result:result.filter(r=>r.department==='Ancionato')).map(r=>({...r,person:r.person??''})),error:''});
  }catch(e){if(feeds.get(key)===request)feeds.set(key,{phase:'error',rows:[],error:e.name==='AbortError'?'A consulta demorou demais. Tente novamente.':e.message});}finally{if((state.page==='schedule-calendar'||window.IASDPIConfig?.calendarPrivacyEnabled&&state.page==='agendas')&&key===feedKey(month))redraw();}}
  function feedRows(month){return enabled()?feed(month).rows:[];}
  function feedStatus(month){if(!enabled())return '';const f=feed(month),pending=f.rows.filter(r=>r.pending).reduce((sum,r)=>sum+(r.vacancy_count||1),0);return `<div class="portal-feed-state" data-feed-phase="${f.phase}" role="${f.phase==='error'?'alert':'status'}">${f.phase==='loading'?'Carregando escalas publicadas…':f.phase==='error'?h(f.error)+` <button data-portal-feed="${h(month)}">Tentar novamente</button>`:f.rows.length?(pending?f.rows.length+' registros publicados · '+pending+' '+(pending===1?'vaga a definir.':'vagas a definir.'):f.rows.length+' atribuições publicadas neste mês.'):(window.IASDPIConfig?.initialOperational?'Nenhuma escala publicada neste mês.':'Nenhuma escala administrada publicada neste mês. As fontes históricas continuam abaixo.')}</div>`;}
@@ -42,7 +77,7 @@ window.IASDPIPortalAccess=(()=>{
  document.addEventListener('click',e=>{if(!enabled())return;if(e.target.closest('[data-portal-retry]')){e.preventDefault();void ensure();redraw();return;}const pageLink=e.target.closest('#app a[data-page]');if(pageLink){e.preventDefault();navigate(pageLink.dataset.page);return;}const retry=e.target.closest('[data-portal-feed]'),department=e.target.closest('[data-portal-department]');if(retry){e.preventDefault();void refreshFeed(retry.dataset.portalFeed);redraw();}if(department){e.preventDefault();if(!departments().some(d=>d.id===department.dataset.portalDepartment))return;if(!canLeaveRegistration())return;s.preferred=department.dataset.portalDepartment;void IASDPIScheduleManagement.load();navigate('schedule-build');}},true);
  document.addEventListener('change',e=>{if(!enabled()||e.target.id!=='portal-church')return;const code=e.target.value;if(!s.churches.some(c=>c.code===code)||!canLeaveRegistration()){e.target.value=church();return;}try{IASDPIChurches.switchAuthorized(code);}catch(error){s.error=error.message;s.phase='error';redraw();}});
  document.addEventListener('submit',e=>{if(!enabled()||e.target.id!=='portal-login-form')return;e.preventDefault();e.stopImmediatePropagation();const f=e.target,password=f.elements.password.value;f.elements.password.value='';const button=f.querySelector('button[type=submit]'),feedback=f.querySelector('[data-portal-feedback]');button.disabled=true;feedback.textContent='Confirmando identidade…';void(async()=>{await IASDPIAuth.loginIdentity(f.elements.email.value,password,{remember:f.elements.remember.checked,church:f.elements.church?.value});await ensure();if(valid()){if(s.catalog.published_only)navigate('schedule-calendar');else if(state.page==='portal-login')navigate('schedule-build');else redraw();}})().catch(error=>{s.generation++;loading=null;s.phase='error';s.catalog=null;s.error=error.message;redraw();}).finally(()=>{button.disabled=false;});},true);
- return {enabled,can,guard,ensure,departments,workspace,valid,status:()=>s.phase,isAdmin:()=>valid()&&s.catalog.is_admin,preferred:()=>{const d=s.preferred;s.preferred='';return d;},isPublic:page=>publicPages.has(page)||memberPages.has(page),loginPage,feed,feedRows,feedStatus,refreshFeed};
+ return {enabled,can,guard,ensure,departments,workspace,valid,status:()=>s.phase,isAdmin:()=>valid()&&s.catalog.is_admin,preferred:()=>{const d=s.preferred;s.preferred='';return d;},isPublic:page=>publicPages.has(page)||memberPages.has(page),loginPage,feed,feedRows,feedStatus,refreshFeed,consultationEnabled,hasConsultation,consultationLogin,consultationLogout};
 })();
 
 // Organização visual do portal. As rotas e as autorizações permanecem nos módulos.

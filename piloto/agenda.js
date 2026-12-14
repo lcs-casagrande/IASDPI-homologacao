@@ -111,7 +111,7 @@ window.IASDPIScheduleCalendar=(()=>{
  const annual={year:null,person:'',tab:'elders'};
  const defaultEventScope='local',defaultScaleDepartment='Ancionato';
  const refine={mode:'all',departments:new Set(),scaleDepartments:new Set([defaultScaleDepartment]),people:new Set(),scopes:new Set([defaultEventScope]),panel:false,open:null,search:''};
- const publicGuest=()=>window.IASDPIConfig?.calendarPrivacyEnabled&&!IASDPIAuth.identityKey();
+ const publicGuest=()=>window.IASDPIConfig?.calendarPrivacyEnabled&&!IASDPIAuth.identityKey()&&!IASDPIPortalAccess?.hasConsultation();
  const normalize=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
  const chosen=(set,value)=>!set.size||set.has(value);
  const eventDepartment=e=>e.department_name||e.department||'';
@@ -158,6 +158,52 @@ window.IASDPIScheduleCalendar=(()=>{
   const quick=publicGuest()?['Ancionato']:departments();
   return `<div class="calendar-quick-departments" role="group" aria-label="Filtros rápidos de departamentos"><button type="button" class="calendar-quick-all" data-calendar-quick-all aria-pressed="${refine.scaleDepartments.size===0}">Todos</button>${quick.map(d=>`<button type="button" class="scale-tag calendar-quick-filter" data-calendar-quick-department="${escape(d)}" data-scale-color="${escape(d)}" aria-pressed="${refine.scaleDepartments.has(d)}">${icon(d)}<span>${escape(d)}</span>${refine.scaleDepartments.has(d)?'<span aria-hidden="true">✓</span>':''}</button>`).join('')}</div>`;
  }
+ function consultationButton(){
+  if(!IASDPIPortalAccess?.consultationEnabled()||IASDPIAuth.identityKey())return '';
+  return IASDPIPortalAccess.hasConsultation()
+   ?'<button type="button" data-schedule-consultation="logout">Sair da consulta</button>'
+   :'<button type="button" data-schedule-consultation="login">Ver todas as escalas</button>';
+ }
+ document.addEventListener('click',e=>{
+  const trigger=e.target.closest('[data-schedule-consultation]');
+  if(!trigger)return;
+  if(trigger.dataset.scheduleConsultation==='logout'){
+   void IASDPIPortalAccess.consultationLogout().catch(error=>toast(error.message,true));
+   return;
+  }
+  const dialog=document.createElement('dialog');
+  dialog.className='schedule-consultation-dialog';
+  dialog.setAttribute('aria-labelledby','schedule-consultation-title');
+  dialog.innerHTML=`<h2 id="schedule-consultation-title">Consultar todas as escalas</h2>
+   <form>
+    <label>Login <input name="login" maxlength="64" autocomplete="username" required autofocus></label>
+    <label>Senha <input name="password" type="password" maxlength="128" autocomplete="current-password" required></label>
+    <p role="status"></p>
+    <div><button type="button" data-consultation-cancel>Cancelar</button><button type="submit" class="primary">Entrar</button></div>
+   </form>`;
+  const form=dialog.querySelector('form'),submit=form.querySelector('[type="submit"]');
+  dialog.querySelector('[data-consultation-cancel]').onclick=()=>dialog.close();
+  form.addEventListener('submit',async event=>{
+   event.preventDefault();
+   const login=form.elements.login.value,password=form.elements.password.value;
+   form.elements.password.value='';
+   submit.disabled=true;
+   try{await IASDPIPortalAccess.consultationLogin(login,password);dialog.close();}
+   catch(error){form.querySelector('[role="status"]').textContent=error.message;form.elements.password.focus();}
+   finally{submit.disabled=false;}
+  });
+  dialog.addEventListener('close',()=>{
+   dialog.remove();
+   (trigger.isConnected?trigger:document.querySelector('#calendar-mode-scales'))?.focus({preventScroll:true});
+  },{once:true});
+  document.body.append(dialog);
+  dialog.showModal();
+ });
+ window.addEventListener('iasdpi-schedule-consultation',e=>{
+  refine.scaleDepartments.clear();
+  if(e.detail){refine.mode='scales';refine.people.clear();refine.search='';}
+  else refine.scaleDepartments.add(defaultScaleDepartment);
+ });
  function modeControls(){return `<div class="calendar-modes" role="group" aria-label="Mostrar no calendário">${[['all','Tudo'],['scales','Escalas'],['events','Eventos'],...(IASDPIPortalAccess?.enabled()?[['annual','Visão Anual']]:[])].map(([mode,label])=>`<button type="button" id="calendar-mode-${mode}" data-calendar-mode="${mode}" aria-pressed="${refine.mode===mode}">${label}</button>`).join('')}</div>`;}
  function refinementControls(){
   const options=filterOptions(),count=filterCount(),classified=window.IASDPIEvents.allRows(ui.month).some(e=>e.program_category);
@@ -182,7 +228,12 @@ window.IASDPIScheduleCalendar=(()=>{
  });
  document.addEventListener('keydown',e=>{if(!unified()||e.key!=='Escape')return;const dropdown=e.target.closest('details[data-refine-list]');if(dropdown?.open){dropdown.open=false;refine.open=null;dropdown.querySelector('summary').focus();e.preventDefault();e.stopPropagation();}else if(e.target.closest('#calendar-refine-panel')){refine.panel=false;refine.open=null;redraw('calendar-filters-toggle');e.preventDefault();}});
  document.addEventListener('click',e=>{if(!unified()||!refine.open||e.target.closest('details[data-refine-list]'))return;document.querySelectorAll('details[data-refine-list][open]').forEach(el=>el.open=false);refine.open=null;});
- for(const ev of ['iasdpi-church-changed','iasdpi-auth-changed','iasdpi-identity-ended'])window.addEventListener(ev,()=>{resetRefinements();annual.person='';});
+ for(const ev of ['iasdpi-church-changed','iasdpi-auth-changed','iasdpi-identity-ended'])window.addEventListener(ev,()=>{
+  resetRefinements();annual.person='';
+  if(IASDPIPortalAccess?.hasConsultation()){
+   refine.mode='scales';refine.scaleDepartments.clear();
+  }
+ });
  const overlaps=(r,start,end)=>r.startDate?r.startDate<=end&&r.endDate>=start:r.date>=start&&r.date<=end;
  const compareNames=(a,b)=>window.IASDPIScheduleRules?.compareNames(a,b)??String(a||'').localeCompare(String(b||''),'pt-BR',{sensitivity:'base'});
  const sort=rows=>rows.slice().sort((a,b)=>a.date.localeCompare(b.date)||compareNames(a.person||'\uffff',b.person||'\uffff')||compareNames(a.department,b.department)||String(a.id||'').localeCompare(String(b.id||'')));
@@ -419,7 +470,7 @@ window.IASDPIScheduleCalendar=(()=>{
   }).join('');
   const missing=monthly.filter(r=>!r.person&&r.role),pointCount=monthly.filter(r=>!r.startDate).length,source=officialSource();
   const managementLinks=!window.IASDPIConfig?.initialOperational||window.IASDPIPortalAccess?.can('schedule-build');
-  return `<div class="scale-heading"><div><p class="eyebrow">GESTÃO DE ESCALAS · CONSULTA</p><h1>${eventsEnabled?'Calendário IASDPI':'Calendário de escalas'}</h1></div>${eventsEnabled&&managementLinks?'<a class="button" href="#events" data-page="events">Gestão de Eventos</a>':''}${managementLinks?`<div><a href="#schedule-setup" data-calendar-nav>Cadastros de pessoas e funções</a>${window.IASDPIScheduleManagement?'<a href="#schedule-build" class="button primary" data-calendar-nav>Criar escala</a>':'<button type="button" class="primary" disabled aria-describedby="scale-create-note">Criar escala</button>'}</div>`:''}</div>
+  return `<div class="scale-heading"><div><p class="eyebrow">GESTÃO DE ESCALAS · CONSULTA</p><h1>${eventsEnabled?'Calendário IASDPI':'Calendário de escalas'}</h1></div>${consultationButton()}${eventsEnabled&&managementLinks?'<a class="button" href="#events" data-page="events">Gestão de Eventos</a>':''}${managementLinks?`<div><a href="#schedule-setup" data-calendar-nav>Cadastros de pessoas e funções</a>${window.IASDPIScheduleManagement?'<a href="#schedule-build" class="button primary" data-calendar-nav>Criar escala</a>':'<button type="button" class="primary" disabled aria-describedby="scale-create-note">Criar escala</button>'}</div>`:''}</div>
    ${window.IASDPIScheduleUI?.isReview()?'':`<p id="scale-create-note" class="muted">${window.IASDPIScheduleManagement?'Montagem manual disponível para administradores e gestores ministeriais autorizados.':'Criação de escalas em preparação. Nesta etapa não há gravação da Fase B.'}</p>`}
    ${window.IASDPIScheduleUI?.isReview()?'':`<details class="scale-provenance"><summary>Origem das escalas</summary><p>Sonoplastia: 15 registros manuais de outubro/início de novembro de 2026. Comunicação: cinco registros manuais de outubro. Grafias preservadas; sem sincronização automática dessas listas.</p><p>Anciãos: cópia da Agenda oficial${source.syncedAt?' atualizada em '+escape(dateText(source.syncedAt.slice(0,10))):'; atualização não informada'}. Datas finais inclusivas conforme a fonte. Nenhum ancião é inferido nos períodos sem escala.</p><p>Horários não informados; esta consulta não valida conflitos de horário.</p></details>`}
    ${eventsEnabled?IASDPIEvents.controls(ui.month):''}${publicStatus}${!window.IASDPIScheduleUI?.isReview()&&window.IASDPICalendarManagedPeriodsSource?'<p class="muted">Somente publicações confirmadas aparecem aqui. Uma nova revisão em rascunho mantém a última publicação no calendário. Nesta demonstração, as alterações ficam apenas na aba.</p>':''}<section class="panel scale-month-panel"><div class="scale-month-actions"><button type="button" data-scale-action="previous" aria-label="Mês anterior">‹</button><h2 id="scale-month-title">${escape(title)}</h2><button type="button" data-scale-action="next" aria-label="Próximo mês">›</button>${window.IASDPIScheduleUI?.isReview()?IASDPIScheduleUI.monthPicker('scale-month',ui.month):`<label>Mês<input type="month" id="scale-month" value="${ui.month}"></label>`}<button type="button" data-scale-action="today">Hoje</button></div>

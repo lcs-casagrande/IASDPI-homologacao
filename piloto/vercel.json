@@ -1,9 +1,3 @@
 {
-  "redirects": [
-    {
-      "source": "/bandeira-em-missao",
-      "destination": "/bandeira-em-missao/",
-      "permanent": true
-    }
-  ]
+  "functions": { "api/schedule-access.mjs": { "includeFiles": "config.js" } }
 }
