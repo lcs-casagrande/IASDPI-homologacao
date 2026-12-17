@@ -476,7 +476,10 @@ window.IASDPIScheduleDailyAdmin=(()=>{
    const [settings,catalog]=await Promise.all([rpc('iasdpi_schedule_settings_get'),rpc('iasdpi_schedule_catalog')]);
    if(!catalog.is_admin||!settings.can_edit)throw Error('Área restrita aos administradores.');
    const content=await rpc(page==='schedule-members'?'iasdpi_schedule_members':'iasdpi_schedule_exceptions');if(ticket!==m.generation)return;
-   m.data={settings,catalog,...(page==='schedule-members'?content:{exceptions:content})};
+   const visibility=page==='schedule-settings'&&window.IASDPIConfig?.isolatedPilot
+    ?await rpc('iasdpi_schedule_public_visibility').catch(()=>null):null;
+   if(ticket!==m.generation)return;
+   m.data={settings,catalog,visibility,...(page==='schedule-members'?content:{exceptions:content})};
    if(page==='schedule-members'&&settings.availability_default==='available')m.data.members=m.data.members.map(p=>({...p,weekdays:Object.fromEntries(Array.from({length:7},(_,i)=>[i,p.weekdays?.[i]&&p.weekdays[i]!=='unknown'?p.weekdays[i]:'available']))}));
    m.status='ready';redraw();
   }catch(e){if(ticket!==m.generation)return;m.error=e.message;m.status='error';redraw();}
@@ -513,7 +516,16 @@ window.IASDPIScheduleDailyAdmin=(()=>{
  }
  function settings(){
   const s=m.data.settings,c=m.data.catalog;
-  return `<section class="panel"><form id="daily-settings"><h2>Período de edição das escalas</h2><label>Meses futuros liberados<select name="planning_months">${[1,2,3,6].map(n=>option(n,n+' '+(n===1?'mês':'meses'),s.planning_months)).join('')}</select></label><p>O mês atual fica sempre aberto a partir de hoje. Futuros: ${s.future_months.map(value=>IASDPIScheduleUI.monthLabel(value.slice(0,7))).join(' · ')}.</p>${IASDPIScheduleUI.help('edit-window-settings','Dias encerrados ficam somente para consulta. Esta configuração libera os meses seguintes para criação e edição; a geração do período continua começando no próximo mês, sem apagar escalas existentes.','Como funciona o período de edição')}${s.department_days_enabled?'<p>Configure os dias na tela de cada departamento.</p>':`<fieldset><legend>Dias usados na geração</legend>${week.map((day,i)=>`<label class="checkbox"><input type="checkbox" name="weekday" value="${i}" ${s.weekdays.includes(i)?'checked':''}> ${day}</label>`).join('')}</fieldset>`}<label>Datas extraordinárias — dd/mm/aaaa, separadas por vírgula<textarea name="extra_dates" rows="2">${h(s.extra_dates.map(displayDate).join(', '))}</textarea></label><button type="submit" ${m.saving?'disabled':''}>Salvar configuração</button></form></section>
+  const visibility=m.data.visibility;
+  const publicSettings=window.IASDPIConfig?.isolatedPilot?`<section class="panel">
+    <h2>Visibilidade pública das escalas</h2>
+    <p>Quando ligada, qualquer pessoa pode ver as escalas publicadas de todos os departamentos sem entrar. Quando desligada, o público vê apenas o Ancionato.</p>
+    ${typeof visibility==='boolean'?`<form id="daily-public-visibility">
+      <label class="checkbox"><input name="enabled" type="checkbox" ${visibility?'checked':''}> Mostrar todas as escalas publicadas sem login</label>
+      <button type="submit" ${m.saving?'disabled':''}>Salvar visibilidade</button>
+    </form>`:'<p role="status">A configuração de visibilidade está indisponível.</p>'}
+  </section>`:'';
+  return publicSettings+`<section class="panel"><form id="daily-settings"><h2>Período de edição das escalas</h2><label>Meses futuros liberados<select name="planning_months">${[1,2,3,6].map(n=>option(n,n+' '+(n===1?'mês':'meses'),s.planning_months)).join('')}</select></label><p>O mês atual fica sempre aberto a partir de hoje. Futuros: ${s.future_months.map(value=>IASDPIScheduleUI.monthLabel(value.slice(0,7))).join(' · ')}.</p>${IASDPIScheduleUI.help('edit-window-settings','Dias encerrados ficam somente para consulta. Esta configuração libera os meses seguintes para criação e edição; a geração do período continua começando no próximo mês, sem apagar escalas existentes.','Como funciona o período de edição')}${s.department_days_enabled?'<p>Configure os dias na tela de cada departamento.</p>':`<fieldset><legend>Dias usados na geração</legend>${week.map((day,i)=>`<label class="checkbox"><input type="checkbox" name="weekday" value="${i}" ${s.weekdays.includes(i)?'checked':''}> ${day}</label>`).join('')}</fieldset>`}<label>Datas extraordinárias — dd/mm/aaaa, separadas por vírgula<textarea name="extra_dates" rows="2">${h(s.extra_dates.map(displayDate).join(', '))}</textarea></label><button type="submit" ${m.saving?'disabled':''}>Salvar configuração</button></form></section>
   <section class="panel"><h2>Autorizar exceção entre departamentos</h2><p>A autorização é por pessoa, data e par de departamentos. Não dispensa habilitação, disponibilidade confirmada ou limite mensal.</p><form id="daily-exception" class="schedule-grid"><label>Pessoa<select name="person_id">${c.people.filter(p=>p.active).map(p=>option(p.id,p.display_name,'')).join('')}</select></label><label>Data — dd/mm/aaaa<input name="day" required placeholder="10/11/2026"></label>${['a','b'].map((key,i)=>`<label>Departamento ${i+1}<select name="department_${key}">${c.departments.filter(d=>d.active).map((d,j)=>option(d.id,d.name,c.departments[i]?.id)).join('')}</select></label>`).join('')}<label>Justificativa<input name="reason" required minlength="10" maxlength="2000"></label><button type="submit" ${m.saving?'disabled':''}>Autorizar exceção</button></form><ul>${m.data.exceptions.map(x=>`<li>${h(displayDate(x.day))} · ${h(c.people.find(p=>p.id===x.person_id)?.display_name||x.person_id)} · ${h(x.reason)} · ${x.enabled?'Ativa':'Revogada'}<small>Autorizada por ${h(x.approved_by)} em ${h(x.approved_at)}</small>${x.enabled?b('Revogar','revoke','data-id="'+h(x.id)+'"'):''}</li>`).join('')||'<li>Nenhuma exceção autorizada.</li>'}</ul></section>`;
  }
  function collect(id,parse=false){const original=m.data.members.find(p=>p.id===id),form=document.getElementById('member-'+id),fd=new FormData(form),flags={};for(let i=0;i<7;i++)flags[i]=fd.has('unavailable_'+i)?'unavailable':fd.has('available_'+i)?'available':'unknown';return {...original,name:String(fd.get('name')),active:fd.has('active'),weekdays:m.data.settings.availability_enabled===false?original.weekdays:flags,raw_dates:m.data.settings.availability_enabled===false?original.raw_dates:String(fd.get('dates')),unavailable_dates:m.data.settings.availability_enabled===false?original.unavailable_dates:parse?dates(String(fd.get('dates'))):original.unavailable_dates,max_monthly_count:fd.get('max_monthly_count')===''?null:Number(fd.get('max_monthly_count'))};}
@@ -522,10 +534,10 @@ window.IASDPIScheduleDailyAdmin=(()=>{
   const form=e.target.form;if(!form||m.saving)return;
   if(form.dataset.memberForm){const id=form.dataset.memberForm;if(e.target.type==='checkbox'&&/^(un)?available_/.test(e.target.name)&&e.target.checked){const other=e.target.name.startsWith('unavailable_')?e.target.name.replace('unavailable_','available_'):e.target.name.replace('available_','unavailable_');form.elements[other].checked=false;}
    try{m.pending.set(id,collect(id));}catch(_){m.pending.set(id,{...m.data.members.find(p=>p.id===id)});}document.querySelector('[data-member-status="'+id+'"]').textContent='Alterações pendentes';
-  }else if(['daily-settings','daily-exception','daily-qualification-confirm'].includes(form.id))m.pending.set(form.id,true);
+  }else if(['daily-settings','daily-exception','daily-qualification-confirm','daily-public-visibility'].includes(form.id))m.pending.set(form.id,true);
  });
  document.addEventListener('submit',e=>{
-  const form=e.target;if(!form.dataset.memberForm&&!['daily-settings','daily-exception','daily-qualification-confirm'].includes(form.id))return;e.preventDefault();e.stopImmediatePropagation();if(m.saving)return;
+  const form=e.target;if(!form.dataset.memberForm&&!['daily-settings','daily-exception','daily-qualification-confirm','daily-public-visibility'].includes(form.id))return;e.preventDefault();e.stopImmediatePropagation();if(m.saving)return;
   void(async()=>{
    m.saving=true;m.error='';const submit=form.dataset.memberForm?document.querySelector('button[form="'+form.id+'"]'):form.querySelector('button[type=submit]');submit.disabled=true;
    if(form.id==='daily-qualification-confirm'){
@@ -544,6 +556,11 @@ window.IASDPIScheduleDailyAdmin=(()=>{
    }
    try{
     if(form.dataset.memberForm){const id=form.dataset.memberForm,p=collect(id,true);await rpc('iasdpi_schedule_member_save',{p_id:id,p_expected_version:p.version,p_data:{name:p.name,display_name:p.display_name,active:p.active,max_monthly_count:p.max_monthly_count,...(m.data.settings.availability_enabled===false?{}:{weekdays:p.weekdays,unavailable_dates:p.unavailable_dates})},p_request_id:crypto.randomUUID()});m.pending.delete(id);}
+    if(form.id==='daily-public-visibility'){
+     await rpc('iasdpi_schedule_public_visibility_save',{p_enabled:form.elements.enabled.checked});
+     m.pending.delete(form.id);
+     window.dispatchEvent(new Event('iasdpi-schedule-public-visibility'));
+    }
     if(form.id==='daily-settings'){const fd=new FormData(form);await rpc('iasdpi_schedule_settings_save',{p_expected_version:m.data.settings.version,p_data:{planning_months:Number(fd.get('planning_months')),...(m.data.settings.department_days_enabled?{}:{weekdays:fd.getAll('weekday').map(Number)}),extra_dates:dates(String(fd.get('extra_dates')))}});m.pending.delete(form.id);}
     if(form.id==='daily-exception'){if(!confirm('Autorizar explicitamente esta pessoa nos dois departamentos nesta data?'))return;const fd=new FormData(form);await rpc('iasdpi_schedule_exception_save',{p_id:crypto.randomUUID(),p_expected_version:0,p_data:{person_id:fd.get('person_id'),day:dates(String(fd.get('day')))[0],department_a:fd.get('department_a'),department_b:fd.get('department_b'),reason:fd.get('reason')}});m.pending.delete(form.id);}
     m.feedback=IASDPIScheduleUI.isReview()?'Alterações salvas nesta aba.':window.IASDPISchedulePreview?'Gravação simulada na memória desta aba.':'Alteração confirmada pelo Supabase.';await load();

@@ -111,7 +111,9 @@ window.IASDPIScheduleCalendar=(()=>{
  const annual={year:null,person:'',tab:'elders'};
  const defaultEventScope='local',defaultScaleDepartment='Ancionato';
  const refine={mode:'all',departments:new Set(),scaleDepartments:new Set([defaultScaleDepartment]),people:new Set(),scopes:new Set([defaultEventScope]),panel:false,open:null,search:''};
- const publicGuest=()=>window.IASDPIConfig?.calendarPrivacyEnabled&&!IASDPIAuth.identityKey()&&!IASDPIPortalAccess?.hasConsultation();
+ const fullPublic=()=>IASDPIPortalAccess?.publicFull(ui.month)===true;
+ let previousPublicMode=false;
+ const publicGuest=()=>!fullPublic()&&window.IASDPIConfig?.calendarPrivacyEnabled&&!IASDPIAuth.identityKey()&&!IASDPIPortalAccess?.hasConsultation();
  const normalize=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
  const chosen=(set,value)=>!set.size||set.has(value);
  const eventDepartment=e=>e.department_name||e.department||'';
@@ -147,7 +149,7 @@ window.IASDPIScheduleCalendar=(()=>{
  function resetRefinements(){
   clearRefinements();
   refine.mode='all';refine.panel=false;
-  refine.scaleDepartments.add(defaultScaleDepartment);
+  if(!fullPublic())refine.scaleDepartments.add(defaultScaleDepartment);
   refine.scopes.add(defaultEventScope);
  }
  function multiselect(key,label,options){
@@ -159,7 +161,7 @@ window.IASDPIScheduleCalendar=(()=>{
   return `<div class="calendar-quick-departments" role="group" aria-label="Filtros rápidos de departamentos"><button type="button" class="calendar-quick-all" data-calendar-quick-all aria-pressed="${refine.scaleDepartments.size===0}">Todos</button>${quick.map(d=>`<button type="button" class="scale-tag calendar-quick-filter" data-calendar-quick-department="${escape(d)}" data-scale-color="${escape(d)}" aria-pressed="${refine.scaleDepartments.has(d)}">${icon(d)}<span>${escape(d)}</span>${refine.scaleDepartments.has(d)?'<span aria-hidden="true">✓</span>':''}</button>`).join('')}</div>`;
  }
  function consultationButton(){
-  if(!IASDPIPortalAccess?.consultationEnabled()||IASDPIAuth.identityKey())return '';
+  if(!IASDPIPortalAccess?.consultationEnabled()||IASDPIAuth.identityKey()||(fullPublic()&&!IASDPIPortalAccess.hasConsultation()))return '';
   return IASDPIPortalAccess.hasConsultation()
    ?'<button type="button" data-schedule-consultation="logout">Sair da consulta</button>'
    :'<button type="button" data-schedule-consultation="login">Ver todas as escalas</button>';
@@ -450,6 +452,11 @@ window.IASDPIScheduleCalendar=(()=>{
  function page(){
   if(refine.mode==='annual'&&unified()&&IASDPIPortalAccess?.enabled())return annualPage();
   const publicStatus=window.IASDPIPortalAccess?.enabled()?IASDPIPortalAccess.feedStatus(ui.month):'';
+  if(fullPublic()!==previousPublicMode&&IASDPIPortalAccess?.feed(ui.month).phase==='ready'){
+   if(fullPublic()&&refine.scaleDepartments.size===1&&refine.scaleDepartments.has(defaultScaleDepartment))refine.scaleDepartments.clear();
+   if(!fullPublic()&&publicGuest())refine.scaleDepartments=new Set([defaultScaleDepartment]);
+   previousPublicMode=fullPublic();
+  }
   const rows=data(),filtered=sort(rows.filter(matches)),monthStart=ui.month+'-01',days=monthDays(ui.month),monthEnd=ui.month+'-'+days;
   const eventsEnabled=window.IASDPIEvents?.enabled(),eventRows=eventsEnabled?IASDPIEvents.rows(ui.month):[];
   const eventBands=eventRows.filter(e=>e.end_date>e.date).map(e=>({...e,kind:'event',startDate:e.date,endDate:e.end_date}));
