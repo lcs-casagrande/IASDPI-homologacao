@@ -719,3 +719,97 @@ window.IASDPIScheduleDepartmentDays=(()=>{
  window.addEventListener('iasdpi-identity-ended',()=>{m.key='';m.row=null;m.dirty=false;m.message='';m.error='';});
  return {page,canLeave};
 })();
+
+window.IASDPIYouthTeachers=(()=>{
+ const route='schedule-youth-teachers';
+ const currentMonth=()=>IASDPIScheduleCalendar.dayNow().slice(0,7);
+ const model={month:'',data:null,phase:'idle',message:'',error:'',generation:0};
+ const redraw=()=>{if(state.page===route)render();};
+ const h=value=>esc(value);
+ async function request(name,body){
+  const {token}=await IASDPIAuth.requireIdentity();
+  const result=await IASDPIAuth.jsonRequest('/rest/v1/rpc/iasdpi_schedule_'+name,{
+   method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)
+  });
+  if(!IASDPIAuth.identityCurrent(token))throw Error('Sessão alterada. Entre novamente.');
+  return result;
+ }
+ async function load(month=model.month||currentMonth()){
+  const ticket=++model.generation;
+  Object.assign(model,{month,phase:'loading',error:'',data:null});redraw();
+  try{
+   const data=await request('youth_teachers',{p_month:month+'-01'});
+   if(ticket!==model.generation)return;
+   if(!Array.isArray(data?.people)||!Array.isArray(data?.assignments))throw Error('Resposta da escala inválida.');
+   model.data=data;model.phase='ready';IASDPIAuth.scopeValidated();
+  }catch(error){
+   if(ticket===model.generation){model.phase=IASDPIAuth.identityKey()?'error':'login';model.error=error.message;}
+  }finally{if(ticket===model.generation)redraw();}
+ }
+ function page(){
+  const title=heading('MINISTÉRIO JOVEM','Escala de professores dos Jovens','');
+  const calendar='<p><a href="#schedule-calendar/jovens">Ver escala no calendário</a></p>';
+  if(!window.IASDPIConfig?.isolatedPilot)return title+calendar;
+  if(model.phase==='idle')queueMicrotask(()=>{if(model.phase==='idle')void load();});
+  if(model.phase==='idle'||model.phase==='loading')return title+'<p role="status">Carregando escala…</p>';
+  if(model.phase==='login')return title+calendar+`<section class="panel auth-panel"><form id="youth-teacher-login">
+   ${IASDPIAuth.loginIdentifierField()}${field('Senha','password','','password',true,'autocomplete="current-password"')}
+   ${IASDPIAuth.rememberField()}<button type="submit">Entrar</button><p role="status"></p>
+   </form><a href="#forgot-password" data-page="forgot-password">Esqueci minha senha</a></section>`;
+  if(model.phase==='error')return title+calendar+`<section class="panel"><p role="alert">${h(model.error)}</p><button type="button" data-youth-reload>Tentar novamente</button>${IASDPIAuth.identityKey()?'<button type="button" data-youth-logout>Sair desta conta</button>':''}</section>`;
+  const {people,assignments}=model.data,busy=model.phase==='saving',month=h(model.month);
+  return title+calendar+`<section class="panel">
+   <form id="youth-teacher-month"><label>Mês <input name="month" type="month" value="${month}" required ${busy?'disabled':''}></label><button ${busy?'disabled':''}>Abrir mês</button></form>
+   <form id="youth-teacher-save" class="schedule-grid">
+    <label>Data da aula<input name="day" type="date" min="${month}-01" value="${month}-01" required ${busy?'disabled':''}></label>
+    <label>Professor<select name="person" required ${busy?'disabled':''}><option value="">Selecione</option>${people.map(person=>`<option value="${h(person.id)}">${h(person.name)}</option>`).join('')}</select></label>
+    <button ${busy||!people.length?'disabled':''}>Salvar e publicar</button>
+   </form>
+   ${!people.length?'<p>Cadastre os professores como membros ativos do Ministério Jovem.</p>':''}
+   <p role="status">${h(model.message)}</p>${model.error?`<p role="alert">${h(model.error)}</p>`:''}
+   <h2>Aulas do mês</h2>
+   ${assignments.length?`<ul>${assignments.map(row=>`<li><time datetime="${h(row.day)}">${h(row.day.split('-').reverse().join('/'))}</time> · ${h(row.name)}
+    <button type="button" data-youth-edit="${h(row.day)}" data-person="${h(row.person_id)}" ${busy?'disabled':''}>Editar</button>
+    <button type="button" data-youth-remove="${h(row.day)}" aria-label="Retirar professor de ${h(row.day.split('-').reverse().join('/'))}" ${busy?'disabled':''}>Retirar</button></li>`).join('')}</ul>`:'<p>Nenhum professor escalado neste mês.</p>'}
+   </section>`;
+ }
+ async function save(day,person){
+  if(model.phase!=='ready')return;
+  const ticket=model.generation;
+  model.phase='saving';model.error='';model.message='';redraw();
+  try{
+   await request('youth_teacher_save',{p_day:day,p_person:person});
+   if(ticket!==model.generation)return;
+   window.dispatchEvent(new Event('iasdpi-schedule-published'));
+   model.message=person?'Professor publicado no calendário.':'Professor retirado da escala.';
+   await load();
+  }catch(error){if(ticket===model.generation){model.phase='ready';model.error=error.message;redraw();}}
+ }
+ document.addEventListener('submit',event=>{
+  const form=event.target;
+  if(!['youth-teacher-month','youth-teacher-save','youth-teacher-login'].includes(form.id))return;
+  event.preventDefault();event.stopImmediatePropagation();
+  if(form.id==='youth-teacher-login'){
+   const button=form.querySelector('button'),feedback=form.querySelector('[role=status]'),password=form.elements.password.value;
+   form.elements.password.value='';button.disabled=true;
+   void IASDPIAuth.loginIdentity(form.elements.email.value,password,{remember:form.elements.remember.checked})
+    .then(()=>load()).catch(error=>{feedback.textContent=error.message;button.disabled=false;});
+  }else if(form.id==='youth-teacher-month'){model.message='';void load(form.elements.month.value);}
+  else{
+   const day=form.elements.day.value;
+   if(day.slice(0,7)!==model.month){model.error='Selecione uma data do mês aberto.';redraw();return;}
+   void save(day,form.elements.person.value);
+  }
+ },true);
+ document.addEventListener('click',event=>{
+  if(event.target.closest('[data-youth-reload]'))void load();
+  if(event.target.closest('[data-youth-logout]'))void guarded(()=>IASDPIAuth.logout());
+  const edit=event.target.closest('[data-youth-edit]'),remove=event.target.closest('[data-youth-remove]');
+  if(edit){const form=document.getElementById('youth-teacher-save');form.elements.day.value=edit.dataset.youthEdit;form.elements.person.value=edit.dataset.person;form.elements.person.focus();}
+  if(remove&&confirm('Retirar este professor da escala publicada?'))void save(remove.dataset.youthRemove,null);
+ });
+ for(const event of ['iasdpi-identity-ended','iasdpi-auth-changed','iasdpi-role-changed'])window.addEventListener(event,()=>{
+  model.generation++;Object.assign(model,{phase:'idle',data:null,error:'',message:''});redraw();
+ });
+ return {page};
+})();

@@ -5,7 +5,7 @@ window.IASDPIPortalAccess=(()=>{
  const s={phase:'idle',catalog:null,churches:[],error:'',token:null,church:'',generation:0,preferred:''};let loading=null;
  const feeds=new Map();const church=()=>window.IASDPIChurches?.selected()||'IASD_PI';
  const memberPages=new Set(['schedule-build','schedule-setup','schedule-members','schedule-settings','access-admin','access-audit','users','events']);
- const publicPages=new Set(['church-home','agendas','organization','schedule-calendar','portal-login','access-request']);
+ const publicPages=new Set(['church-home','agendas','organization','schedule-calendar','schedule-youth-teachers','portal-login','access-request']);
  const redraw=()=>{if(enabled()&&typeof render==='function')render();};
  async function rpc(name,args={},identity){const result=await IASDPIAuth.jsonRequest('/rest/v1/rpc/'+name,{method:'POST',headers:{'Content-Type':'application/json',...(identity?{Authorization:'Bearer '+identity.token}:{})},body:JSON.stringify(args)});if(identity&&!IASDPIAuth.identityCurrent(identity.token))throw Error('Sessão ou igreja alterada.');return result;}
  async function ensure(){if(loading)return loading;const ticket=s.generation;s.phase='loading';loading=(async()=>{try{
@@ -64,10 +64,12 @@ window.IASDPIPortalAccess=(()=>{
   const identity=window.IASDPIConfig?.calendarPrivacyEnabled&&IASDPIAuth.identityKey()?await IASDPIAuth.requireIdentity():null;
   const useConsultation=!identity&&hasConsultation();
   const publicPolicyFeed=!identity&&!useConsultation&&window.IASDPIConfig?.isolatedPilot&&window.IASDPIConfig?.calendarPrivacyEnabled;
-  const requestMonth=name=>fetch(cfg.url+IASDPIAuth.rpcPath('/rest/v1/rpc/'+name),{method:'POST',headers:{apikey:cfg.key,'Content-Type':'application/json','x-iasdpi-church':key.split(':')[0],...(identity?{Authorization:'Bearer '+identity.token}:{})},body:JSON.stringify({p_month:month+'-01'}),signal:controller.signal});
+  const requestMonth=(name,token=identity?.token)=>fetch(cfg.url+IASDPIAuth.rpcPath('/rest/v1/rpc/'+name),{method:'POST',headers:{apikey:cfg.key,'Content-Type':'application/json','x-iasdpi-church':key.split(':')[0],...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify({p_month:month+'-01'}),signal:controller.signal});
   let fullPublic=false;
   try{
    let response=useConsultation?await consultationRequest(undefined,month):await requestMonth(identity?'iasdpi_schedule_visible':publicPolicyFeed?'iasdpi_schedule_public_feed':'iasdpi_schedule_published');
+   const publicFallback=identity&&[401,403].includes(response.status);
+   if(publicFallback)response=await requestMonth('iasdpi_schedule_published',null);
    const policyAvailable=publicPolicyFeed&&response.status!==404;
    if(publicPolicyFeed&&!policyAvailable)response=await requestMonth('iasdpi_schedule_published');
    if(useConsultation&&response.status===401){setConsultation(false);return;}
@@ -76,6 +78,16 @@ window.IASDPIPortalAccess=(()=>{
    if(policyAvailable){
     fullPublic=result?.full_access===true;
     result=result?.rows;
+   }
+   if(publicFallback&&window.IASDPIConfig?.isolatedPilot&&Array.isArray(result)){
+    const youth=await requestMonth('iasdpi_schedule_youth_teachers').catch(()=>null);
+    if(youth?.ok){
+     const {assignments}=await youth.json();
+     if(Array.isArray(assignments))result=result.concat(assignments.map(row=>({
+      id:'youth-teacher:'+row.day,date:row.day,department:'Ministério Jovem',person:row.name,
+      role:'Professor dos Jovens',event:'Aula dos Jovens',origin:'Escala publicada no sistema'
+     })));
+    }
    }
   }finally{clearTimeout(timer);}
   if(!Array.isArray(result)||result.some(r=>!r||typeof r.id!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(r.date)||(r.person!=null&&typeof r.person!=='string')||typeof r.department!=='string'||!['Escala publicada no sistema','Histórico manual confirmado'].includes(r.origin)))throw Error('Resposta pública inválida.');

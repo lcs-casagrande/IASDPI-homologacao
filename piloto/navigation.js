@@ -1,21 +1,22 @@
 'use strict';
 // Histórico da interface; autorização e dados continuam nos serviços existentes.
 window.IASDPINavigation=(()=>{
-  const pages=new Set(['home','programs','tracking','history','edit','summary','actuals','agendas','archive','organization','login','users','invite','plan-edit','trash','models','forgot-password','reset-password','schedule-setup','schedule-calendar','schedule-build','schedule-members','schedule-settings','access-admin','access-audit','access-request','controlled-reset','church-home','portal-login','events']);
+  const pages=new Set(['home','programs','tracking','history','edit','summary','actuals','agendas','archive','organization','login','users','invite','plan-edit','trash','models','forgot-password','reset-password','schedule-setup','schedule-calendar','schedule-build','schedule-members','schedule-settings','schedule-youth-teachers','access-admin','access-audit','access-request','controlled-reset','church-home','portal-login','events']);
   const records=new Set(['edit','summary','tracking','actuals','plan-edit']);
   let current=null,restoring=null;
   function parse(){
     captureInvite(location.hash.slice(1));
     const parts=location.hash.slice(1).split('/');let id;
     try{id=parts[1]?decodeURIComponent(parts[1]):null;}catch(_){return null;}
-    return pages.has(parts[0])&&parts.length<=2?{page:parts[0],id:records.has(parts[0])?id:null}:null;
+    return pages.has(parts[0])&&parts.length<=2?{page:parts[0],id:records.has(parts[0])||parts[0]==='schedule-calendar'&&id==='jovens'?id:null}:null;
   }
-  function route(page,id){return '#'+page+(records.has(page)&&id?'/'+encodeURIComponent(id):'');}
+  function route(page,id){return '#'+page+((records.has(page)&&id||page==='schedule-calendar'&&id==='jovens')?'/'+encodeURIComponent(id):'');}
   function entry(){return window.history.state?.iasdpiNavigation;}
   function stamp(position,hash,scroll=0){window.history.replaceState({...window.history.state,iasdpiNavigation:{position,hash,scroll}},'',hash);}
   function choose(page,id){
     state.page=page;
-    if(id)state.selected=id;
+    if(page==='schedule-calendar'&&id==='jovens')IASDPIScheduleCalendar.showYouth();
+    else if(id)state.selected=id;
     else if(['actuals','edit','plan-edit','summary'].includes(page))state.selected=null;
     else if(page==='tracking'&&!selected())state.selected=state.programs.find(p=>p.status==='Em andamento')?.id||state.programs.find(p=>p.status==='Pronta')?.id||null;
   }

@@ -109,6 +109,7 @@ window.IASDPIScheduleCalendar=(()=>{
  const active=d=>ui.departments===null||ui.departments.has(d);
  const unified=()=>window.IASDPIEvents?.enabled()===true;
  const annual={year:null,person:'',tab:'elders'};
+ const youthDepartment='Ministério Jovem';
  const defaultEventScope='local',defaultScaleDepartment='Ancionato';
  const refine={mode:'all',departments:new Set(),scaleDepartments:new Set([defaultScaleDepartment]),people:new Set(),scopes:new Set([defaultEventScope]),panel:false,open:null,search:''};
  const fullPublic=()=>IASDPIPortalAccess?.publicFull(ui.month)===true;
@@ -135,7 +136,7 @@ window.IASDPIScheduleCalendar=(()=>{
   const events=window.IASDPIEvents?.allRows(ui.month)||[],rows=data();
   const options=values=>[...new Set(values.filter(Boolean))].sort(compareNames).map(value=>[value,value]);
   return {departments:options([...events.map(eventDepartment),...refine.departments]),
-   scaleDepartments:options([...(publicGuest()?['Ancionato']:departments()),...refine.scaleDepartments]),
+   scaleDepartments:options([...(publicGuest()?['Ancionato']:departments()),...(window.IASDPIConfig?.isolatedPilot?[youthDepartment]:[]),...refine.scaleDepartments]),
    people:[...new Set([...rows.map(r=>r.person||(r.role?'__unassigned__':null)),...refine.people].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR')).map(v=>[v,v==='__unassigned__'?'A definir':v]),
    scopes:scopeOptions};
  }
@@ -153,11 +154,11 @@ window.IASDPIScheduleCalendar=(()=>{
   refine.scopes.add(defaultEventScope);
  }
  function multiselect(key,label,options){
-  const selected=refine[key];return `<details class="calendar-multiselect" data-refine-list="${key}" ${refine.open===key?'open':''}><summary id="calendar-${key}-summary"><span>${label}</span><span class="calendar-filter-count">${selected.size?selected.size+' selecionado'+(selected.size===1?'':'s'):'Todos'}</span><span aria-hidden="true">⌄</span></summary><div class="calendar-options-panel" role="group" aria-label="${label}">${key==='people'?`<label class="calendar-person-search">Pesquisar pessoas<input type="search" id="calendar-person-search" autocomplete="off" value="${escape(refine.search)}" placeholder="Digite parte do nome"></label><p class="calendar-option-note">Nomes presentes nas escalas autorizadas.</p>`:''}${key==='scopes'?`<button type="button" id="calendar-scopes-all" data-calendar-scope-all aria-pressed="${!selected.size}">Todos</button>`:''}<div class="calendar-options">${options.map(([value,name],i)=>`<label class="calendar-check-option" ${key==='people'&&!normalize(name).includes(normalize(refine.search))?'hidden':''} data-search-name="${escape(normalize(name))}"><input type="checkbox" id="calendar-${key}-${i}" data-calendar-filter="${key}" value="${escape(value)}" ${selected.has(value)?'checked':''}><span>${escape(name)}</span></label>`).join('')}</div>${key==='people'?`<p class="calendar-search-empty" role="status" ${options.some(([,name])=>normalize(name).includes(normalize(refine.search)))?'hidden':''}>Nenhuma pessoa corresponde à pesquisa.</p>`:''}</div></details>`;
+  const selected=refine[key];return `<details class="calendar-multiselect" data-refine-list="${key}" ${refine.open===key?'open':''}><summary id="calendar-${key}-summary"><span>${label}</span><span class="calendar-filter-count">${selected.size?selected.size+' selecionado'+(selected.size===1?'':'s'):'Todos'}</span><span aria-hidden="true">⌄</span></summary><div class="calendar-options-panel" role="group" aria-label="${label}">${key==='people'?`<label class="calendar-person-search">Pesquisar pessoas<input type="search" id="calendar-person-search" autocomplete="off" value="${escape(refine.search)}" placeholder="Digite parte do nome"></label><p class="calendar-option-note">Nomes presentes nas escalas autorizadas.</p>`:''}${key==='scopes'?`<button type="button" id="calendar-scopes-all" data-calendar-scope-all aria-pressed="${!selected.size}">Todos</button>`:''}<div class="calendar-options">${options.map(([value,name],i)=>`<label class="calendar-check-option" ${key==='people'&&!normalize(name).includes(normalize(refine.search))?'hidden':''} data-search-name="${escape(normalize(name))}"><input type="checkbox" id="calendar-${key}-${i}" data-calendar-filter="${key}" value="${escape(value)}" ${selected.has(value)?'checked':''}><span>${escape(name)}</span></label>`).join('')}</div>${key==='scaleDepartments'&&window.IASDPIConfig?.isolatedPilot?'<p><a href="#schedule-youth-teachers" data-page="schedule-youth-teachers">Escala de professores dos Jovens</a></p>':''}${key==='people'?`<p class="calendar-search-empty" role="status" ${options.some(([,name])=>normalize(name).includes(normalize(refine.search)))?'hidden':''}>Nenhuma pessoa corresponde à pesquisa.</p>`:''}</div></details>`;
  }
  function quickDepartments(){
   if(refine.mode!=='scales')return '';
-  const quick=publicGuest()?['Ancionato']:departments();
+  const quick=publicGuest()?['Ancionato']:departments().filter(department=>department!==youthDepartment);
   return `<div class="calendar-quick-departments" role="group" aria-label="Filtros rápidos de departamentos"><button type="button" class="calendar-quick-all" data-calendar-quick-all aria-pressed="${refine.scaleDepartments.size===0}">Todos</button>${quick.map(d=>`<button type="button" class="scale-tag calendar-quick-filter" data-calendar-quick-department="${escape(d)}" data-scale-color="${escape(d)}" aria-pressed="${refine.scaleDepartments.has(d)}">${icon(d)}<span>${escape(d)}</span>${refine.scaleDepartments.has(d)?'<span aria-hidden="true">✓</span>':''}</button>`).join('')}</div>`;
  }
  function consultationButton(){
@@ -546,8 +547,12 @@ window.IASDPIScheduleCalendar=(()=>{
   }catch(error){toast(error.message,true);}
  });
  document.addEventListener('change',e=>{if(!['scale-month','scale-person'].includes(e.target.id))return;try{if(e.target.id==='scale-month')changeMonth(e.target.value);else ui.person=e.target.value;redraw(e.target.id);}catch(error){toast(error.message,true);}});
+ function showYouth(){
+  resetRefinements();refine.mode='scales';refine.panel=true;refine.open='scaleDepartments';
+  refine.scaleDepartments=new Set([youthDepartment]);
+ }
  function show({month,department}){changeMonth(month);const allowed=department&&(!publicGuest()||department==='Ancionato')?department:null;ui.departments=allowed?new Set([allowed]):null;ui.person='all';if(unified()){resetRefinements();if(allowed){refine.mode='scales';refine.scaleDepartments=new Set([allowed]);}}}
- return {page,mount,legacy,data,periods,segments,monthDays,dayNow,show,matchesEvent};
+ return {page,mount,legacy,data,periods,segments,monthDays,dayNow,show,showYouth,matchesEvent};
 })();
 
 // E2: planejamento puro, sem persistência ou autorização implícita.
