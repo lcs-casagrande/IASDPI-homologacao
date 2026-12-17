@@ -174,33 +174,7 @@ window.IASDPIScheduleCalendar=(()=>{
    void IASDPIPortalAccess.consultationLogout().catch(error=>toast(error.message,true));
    return;
   }
-  const dialog=document.createElement('dialog');
-  dialog.className='schedule-consultation-dialog';
-  dialog.setAttribute('aria-labelledby','schedule-consultation-title');
-  dialog.innerHTML=`<h2 id="schedule-consultation-title">Consultar todas as escalas</h2>
-   <form>
-    <label>Login <input name="login" maxlength="64" autocomplete="username" required autofocus></label>
-    <label>Senha <input name="password" type="password" maxlength="128" autocomplete="current-password" required></label>
-    <p role="status"></p>
-    <div><button type="button" data-consultation-cancel>Cancelar</button><button type="submit" class="primary">Entrar</button></div>
-   </form>`;
-  const form=dialog.querySelector('form'),submit=form.querySelector('[type="submit"]');
-  dialog.querySelector('[data-consultation-cancel]').onclick=()=>dialog.close();
-  form.addEventListener('submit',async event=>{
-   event.preventDefault();
-   const login=form.elements.login.value,password=form.elements.password.value;
-   form.elements.password.value='';
-   submit.disabled=true;
-   try{await IASDPIPortalAccess.consultationLogin(login,password);dialog.close();}
-   catch(error){form.querySelector('[role="status"]').textContent=error.message;form.elements.password.focus();}
-   finally{submit.disabled=false;}
-  });
-  dialog.addEventListener('close',()=>{
-   dialog.remove();
-   (trigger.isConnected?trigger:document.querySelector('#calendar-mode-scales'))?.focus({preventScroll:true});
-  },{once:true});
-  document.body.append(dialog);
-  dialog.showModal();
+  navigate('portal-login');
  });
  window.addEventListener('iasdpi-schedule-consultation',e=>{
   refine.scaleDepartments.clear();

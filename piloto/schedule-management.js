@@ -760,10 +760,10 @@ window.IASDPIYouthTeachers=(()=>{
   if(!window.IASDPIConfig?.isolatedPilot)return title+calendar;
   if(model.phase==='idle')queueMicrotask(()=>{if(model.phase==='idle')void load();});
   if(model.phase==='idle'||model.phase==='loading')return title+'<p role="status">Carregando escala…</p>';
-  if(model.phase==='login')return title+calendar+`<section class="panel auth-panel"><form id="youth-teacher-login">
-   ${field('Usuário','email','','text',true,'autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254"')}${field('Senha','password','','password',true,'autocomplete="current-password"')}
-   ${IASDPIAuth.rememberField()}<button type="submit">Entrar</button><p role="status"></p>
-   </form><p>Para redefinir a senha da conta Jovens, procure a administração do IASDPI.</p></section>`;
+  if(model.phase==='login'){
+   queueMicrotask(()=>{if(state.page===route&&model.phase==='login')navigate('portal-login','jovens',{replace:true});});
+   return '<p role="status">Abrindo a tela de entrada…</p>';
+  }
   if(model.phase==='error')return title+calendar+`<section class="panel"><p role="alert">${h(model.error)}</p><button type="button" data-youth-reload>Tentar novamente</button>${IASDPIAuth.identityKey()?'<button type="button" data-youth-logout>Sair desta conta</button>':''}</section>`;
   const month=currentMonth();
   if(model.month!==month&&model.phase==='ready'){
@@ -807,18 +807,12 @@ window.IASDPIYouthTeachers=(()=>{
  }
  document.addEventListener('submit',event=>{
   const form=event.target;
-  if(!['youth-teacher-save','youth-teacher-login'].includes(form.id))return;
+  if(form.id!=='youth-teacher-save')return;
   event.preventDefault();event.stopImmediatePropagation();
-  if(form.id==='youth-teacher-login'){
-   const button=form.querySelector('button'),feedback=form.querySelector('[role=status]'),password=form.elements.password.value;
-   form.elements.password.value='';button.disabled=true;
-   void IASDPIAuth.loginIdentity(form.elements.email.value,password,{remember:form.elements.remember.checked,youth:true})
-    .then(()=>load()).catch(error=>{feedback.textContent=error.message;button.disabled=false;});
-  }else{
-   const day=form.elements.day.value;
-   if(day.slice(0,7)!==model.month||!saturday(day)){model.error='Selecione um sábado do mês aberto.';redraw();return;}
-   void save(day,form.elements.person.value);
-  }
+  const day=form.elements.day.value;
+  if(day.slice(0,7)!==model.month||!saturday(day)){model.error='Selecione um sábado do mês aberto.';redraw();return;}
+  void save(day,form.elements.person.value);
+
  },true);
  document.addEventListener('change',event=>{
   if(event.target.id==='youth-professor-filter'){model.professor=event.target.value;redraw();document.getElementById(event.target.id)?.focus();}

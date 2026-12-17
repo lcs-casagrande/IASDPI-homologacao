@@ -8,15 +8,15 @@ window.IASDPINavigation=(()=>{
     captureInvite(location.hash.slice(1));
     const parts=location.hash.slice(1).split('/');let id;
     try{id=parts[1]?decodeURIComponent(parts[1]):null;}catch(_){return null;}
-    return pages.has(parts[0])&&parts.length<=2?{page:parts[0],id:records.has(parts[0])||parts[0]==='schedule-calendar'&&id==='jovens'?id:null}:null;
+    return pages.has(parts[0])&&parts.length<=2?{page:parts[0],id:records.has(parts[0])||['schedule-calendar','portal-login'].includes(parts[0])&&id==='jovens'?id:null}:null;
   }
-  function route(page,id){return '#'+page+((records.has(page)&&id||page==='schedule-calendar'&&id==='jovens')?'/'+encodeURIComponent(id):'');}
+  function route(page,id){return '#'+page+((records.has(page)&&id||['schedule-calendar','portal-login'].includes(page)&&id==='jovens')?'/'+encodeURIComponent(id):'');}
   function entry(){return window.history.state?.iasdpiNavigation;}
   function stamp(position,hash,scroll=0){window.history.replaceState({...window.history.state,iasdpiNavigation:{position,hash,scroll}},'',hash);}
   function choose(page,id){
     state.page=page;
     if(page==='schedule-calendar'&&id==='jovens')IASDPIScheduleCalendar.showYouth();
-    else if(id)state.selected=id;
+    else if(id&&records.has(page))state.selected=id;
     else if(['actuals','edit','plan-edit','summary'].includes(page))state.selected=null;
     else if(page==='tracking'&&!selected())state.selected=state.programs.find(p=>p.status==='Em andamento')?.id||state.programs.find(p=>p.status==='Pronta')?.id||null;
   }
