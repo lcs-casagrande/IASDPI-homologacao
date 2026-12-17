@@ -753,9 +753,9 @@ window.IASDPIYouthTeachers=(()=>{
   if(model.phase==='idle')queueMicrotask(()=>{if(model.phase==='idle')void load();});
   if(model.phase==='idle'||model.phase==='loading')return title+'<p role="status">Carregando escala…</p>';
   if(model.phase==='login')return title+calendar+`<section class="panel auth-panel"><form id="youth-teacher-login">
-   ${IASDPIAuth.loginIdentifierField()}${field('Senha','password','','password',true,'autocomplete="current-password"')}
+   ${field('Usuário','email','','text',true,'autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254"')}${field('Senha','password','','password',true,'autocomplete="current-password"')}
    ${IASDPIAuth.rememberField()}<button type="submit">Entrar</button><p role="status"></p>
-   </form><a href="#forgot-password" data-page="forgot-password">Esqueci minha senha</a></section>`;
+   </form><p>Para redefinir a senha da conta Jovens, procure a administração do IASDPI.</p></section>`;
   if(model.phase==='error')return title+calendar+`<section class="panel"><p role="alert">${h(model.error)}</p><button type="button" data-youth-reload>Tentar novamente</button>${IASDPIAuth.identityKey()?'<button type="button" data-youth-logout>Sair desta conta</button>':''}</section>`;
   const {people,assignments}=model.data,busy=model.phase==='saving',month=h(model.month);
   return title+calendar+`<section class="panel">
@@ -792,7 +792,7 @@ window.IASDPIYouthTeachers=(()=>{
   if(form.id==='youth-teacher-login'){
    const button=form.querySelector('button'),feedback=form.querySelector('[role=status]'),password=form.elements.password.value;
    form.elements.password.value='';button.disabled=true;
-   void IASDPIAuth.loginIdentity(form.elements.email.value,password,{remember:form.elements.remember.checked})
+   void IASDPIAuth.loginIdentity(form.elements.email.value,password,{remember:form.elements.remember.checked,youth:true})
     .then(()=>load()).catch(error=>{feedback.textContent=error.message;button.disabled=false;});
   }else if(form.id==='youth-teacher-month'){model.message='';void load(form.elements.month.value);}
   else{

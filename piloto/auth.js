@@ -185,6 +185,17 @@ window.IASDPIAuth = (() => {
     const result=await getClient().auth.setSession({access_token:tokens.access_token,refresh_token:tokens.refresh_token});
     if(result.error)throw failure();return result;
   }
+  async function youthSession(identifier,password){
+    const response=await fetch('/api/youth-login',{
+      method:'POST',headers:{'Content-Type':'application/json'},redirect:'error',
+      signal:AbortSignal.timeout(12000),body:JSON.stringify({login:identifier,password})
+    });
+    const data=await response.json().catch(()=>null);
+    if(!response.ok||!data?.access_token||!data?.refresh_token)throw Error(data?.error||'A conta Jovens ainda não está disponível.');
+    const result=await getClient().auth.setSession({access_token:data.access_token,refresh_token:data.refresh_token});
+    if(result.error)throw Error('Não foi possível confirmar a sessão.');
+    return result;
+  }
   async function login(email,password,key,inviteToken,identityOnly=false,options={}){
     if(options.church&&window.IASDPIChurches)await IASDPIChurches.selectForLogin(options.church);
     if(window.IASDPIChurches)await IASDPIChurches.ensure();
@@ -195,7 +206,7 @@ window.IASDPIAuth = (() => {
     signingIn=true;status('recovering','Confirmando acesso…');
     try{
       const identifier=String(email||'').trim();
-      const {data,error}=identifier.includes('@')?await getClient().auth.signInWithPassword({email:identifier,password}):await aliasSession(identifier,password,cfg);
+      const {data,error}=identifier.includes('@')?await getClient().auth.signInWithPassword({email:identifier,password}):options.youth?await youthSession(identifier,password):await aliasSession(identifier,password,cfg);
       if(error)throw Error('Não foi possível entrar. Confira e-mail, senha e conexão.');
       adopt(data.session);
       if(inviteToken)await jsonRequest('/rest/v1/rpc/iasdpi_accept_invite',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({p_token:inviteToken})});

@@ -7,6 +7,9 @@
     }
   ],
   "functions": {
+    "api/youth-login.mjs": {
+      "includeFiles": "config.js"
+    },
     "api/schedule-access.mjs": {
       "includeFiles": "config.js"
     }
