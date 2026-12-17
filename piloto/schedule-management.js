@@ -729,8 +729,9 @@ window.IASDPIScheduleDepartmentDays=(()=>{
 
 window.IASDPIYouthTeachers=(()=>{
  const route='schedule-youth-teachers';
- const currentMonth=()=>IASDPIScheduleCalendar.dayNow().slice(0,7);
- const model={month:'',data:null,phase:'idle',message:'',error:'',generation:0};
+ const currentMonth=()=>IASDPIScheduleCalendar.month();
+ const saturday=day=>new Date(day+'T12:00:00Z').getUTCDay()===6;
+ const model={month:'',data:null,phase:'idle',message:'',error:'',generation:0,professor:''};
  const redraw=()=>{if(state.page===route)render();};
  const h=value=>esc(value);
  async function request(name,body){
@@ -741,7 +742,7 @@ window.IASDPIYouthTeachers=(()=>{
   if(!IASDPIAuth.identityCurrent(token))throw Error('Sessão alterada. Entre novamente.');
   return result;
  }
- async function load(month=model.month||currentMonth()){
+ async function load(month=currentMonth()){
   const ticket=++model.generation;
   Object.assign(model,{month,phase:'loading',error:'',data:null});redraw();
   try{
@@ -764,21 +765,33 @@ window.IASDPIYouthTeachers=(()=>{
    ${IASDPIAuth.rememberField()}<button type="submit">Entrar</button><p role="status"></p>
    </form><p>Para redefinir a senha da conta Jovens, procure a administração do IASDPI.</p></section>`;
   if(model.phase==='error')return title+calendar+`<section class="panel"><p role="alert">${h(model.error)}</p><button type="button" data-youth-reload>Tentar novamente</button>${IASDPIAuth.identityKey()?'<button type="button" data-youth-logout>Sair desta conta</button>':''}</section>`;
-  const {people,assignments}=model.data,busy=model.phase==='saving',month=h(model.month);
-  return title+calendar+`<section class="panel">
-   <form id="youth-teacher-month"><label>Mês <input name="month" type="month" value="${month}" required ${busy?'disabled':''}></label><button ${busy?'disabled':''}>Abrir mês</button></form>
-   <form id="youth-teacher-save" class="schedule-grid">
-    <label>Data da aula<input name="day" type="date" min="${month}-01" value="${month}-01" required ${busy?'disabled':''}></label>
-    <label>Professor<select name="person" required ${busy?'disabled':''}><option value="">Selecione</option>${people.map(person=>`<option value="${h(person.id)}">${h(person.name)}</option>`).join('')}</select></label>
-    <button ${busy||!people.length?'disabled':''}>Salvar e publicar</button>
-   </form>
-   ${!people.length?'<p>Cadastre os professores como membros ativos do Ministério Jovem.</p>':''}
-   <p role="status">${h(model.message)}</p>${model.error?`<p role="alert">${h(model.error)}</p>`:''}
-   <h2>Aulas do mês</h2>
-   ${assignments.length?`<ul>${assignments.map(row=>`<li><time datetime="${h(row.day)}">${h(row.day.split('-').reverse().join('/'))}</time> · ${h(row.name)}
-    <button type="button" data-youth-edit="${h(row.day)}" data-person="${h(row.person_id)}" ${busy?'disabled':''}>Editar</button>
-    <button type="button" data-youth-remove="${h(row.day)}" aria-label="Retirar professor de ${h(row.day.split('-').reverse().join('/'))}" ${busy?'disabled':''}>Retirar</button></li>`).join('')}</ul>`:'<p>Nenhum professor escalado neste mês.</p>'}
-   </section>`;
+  const month=currentMonth();
+  if(model.month!==month&&model.phase==='ready'){
+   queueMicrotask(()=>{if(model.month!==currentMonth()&&model.phase==='ready')void load();});
+   return title+'<p role="status">Carregando escala…</p>';
+  }
+  const {people,assignments}=model.data,busy=model.phase==='saving';
+  const byDay=new Map(assignments.map(row=>[row.day,row]));
+  const rows=Array.from({length:IASDPIScheduleCalendar.monthDays(month)},(_,index)=>month+'-'+String(index+1).padStart(2,'0'))
+   .filter(day=>saturday(day)||byDay.has(day))
+   .filter(day=>!model.professor||byDay.get(day)?.person_id===model.professor)
+   .map(day=>({id:'youth-teacher:'+day,date:day,person:byDay.get(day)?.name||'',department:'Ministério Jovem',role:'Professor dos Jovens · 11h30',slotTime:'11h30'}));
+  const options=(selected,empty)=>`<option value="">${empty}</option>${people.map(person=>`<option value="${h(person.id)}" ${person.id===selected?'selected':''}>${h(person.name)}</option>`).join('')}`;
+  const filters=`<div class="scale-filters"><label for="youth-professor-filter">Professor</label><select id="youth-professor-filter">${options(model.professor,'Todos os professores')}</select></div>`;
+  function editor(day,events){
+   const assignment=byDay.get(day);
+   if(!saturday(day)&&!assignment)return '<p>As aulas dos Jovens acontecem aos sábados, às 11h30.</p>';
+   const warning=events.length?`<p role="status"><strong>Atenção:</strong> há ${events.length===1?'uma atividade publicada':events.length+' atividades publicadas'} neste dia. Confira a agenda acima antes de publicar.</p>`:'';
+   const form=saturday(day)?`<form id="youth-teacher-save" class="schedule-grid">
+    <input name="day" type="hidden" value="${h(day)}">
+    <label for="youth-teacher-person">Professor às 11h30</label>
+    <select id="youth-teacher-person" name="person" required ${busy?'disabled':''}>${options(assignment?.person_id,'Selecione')}</select>
+    <button type="submit" class="primary" ${busy||!people.length?'disabled':''}>Salvar e publicar</button>
+   </form>`:'<p>Escala anterior fora do sábado.</p>';
+   return warning+form+(assignment?`<button type="button" data-youth-remove="${h(day)}" ${busy?'disabled':''}>Retirar professor</button>`:'')+
+    `<p role="status">${h(model.message)}</p>${model.error?`<p role="alert">${h(model.error)}</p>`:''}`;
+  }
+  return IASDPIScheduleCalendar.page({rows,filters,editor});
  }
  async function save(day,person){
   if(model.phase!=='ready')return;
@@ -794,25 +807,26 @@ window.IASDPIYouthTeachers=(()=>{
  }
  document.addEventListener('submit',event=>{
   const form=event.target;
-  if(!['youth-teacher-month','youth-teacher-save','youth-teacher-login'].includes(form.id))return;
+  if(!['youth-teacher-save','youth-teacher-login'].includes(form.id))return;
   event.preventDefault();event.stopImmediatePropagation();
   if(form.id==='youth-teacher-login'){
    const button=form.querySelector('button'),feedback=form.querySelector('[role=status]'),password=form.elements.password.value;
    form.elements.password.value='';button.disabled=true;
    void IASDPIAuth.loginIdentity(form.elements.email.value,password,{remember:form.elements.remember.checked,youth:true})
     .then(()=>load()).catch(error=>{feedback.textContent=error.message;button.disabled=false;});
-  }else if(form.id==='youth-teacher-month'){model.message='';void load(form.elements.month.value);}
-  else{
+  }else{
    const day=form.elements.day.value;
-   if(day.slice(0,7)!==model.month){model.error='Selecione uma data do mês aberto.';redraw();return;}
+   if(day.slice(0,7)!==model.month||!saturday(day)){model.error='Selecione um sábado do mês aberto.';redraw();return;}
    void save(day,form.elements.person.value);
   }
  },true);
+ document.addEventListener('change',event=>{
+  if(event.target.id==='youth-professor-filter'){model.professor=event.target.value;redraw();document.getElementById(event.target.id)?.focus();}
+ });
  document.addEventListener('click',event=>{
   if(event.target.closest('[data-youth-reload]'))void load();
   if(event.target.closest('[data-youth-logout]'))void guarded(()=>IASDPIAuth.logout());
-  const edit=event.target.closest('[data-youth-edit]'),remove=event.target.closest('[data-youth-remove]');
-  if(edit){const form=document.getElementById('youth-teacher-save');form.elements.day.value=edit.dataset.youthEdit;form.elements.person.value=edit.dataset.person;form.elements.person.focus();}
+  const remove=event.target.closest('[data-youth-remove]');
   if(remove&&confirm('Retirar este professor da escala publicada?'))void save(remove.dataset.youthRemove,null);
  });
  for(const event of ['iasdpi-identity-ended','iasdpi-auth-changed','iasdpi-role-changed'])window.addEventListener(event,()=>{

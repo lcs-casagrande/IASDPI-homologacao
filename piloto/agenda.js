@@ -245,7 +245,7 @@ window.IASDPIScheduleCalendar=(()=>{
  function shift(n){const d=new Date(ui.month+'-01T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+n);changeMonth(d.toISOString().slice(0,7));}
  const personText=r=>r.person||(r.role?'A definir'+(r.vacancy_count>1?' ('+r.vacancy_count+' vagas)':''):'Responsável não informado');
  const label=r=>`${r.department} — ${personText(r)} · ${r.role||'Função não informada'}`;
- function tag(r,compact=false){if(r.isEvent)return IASDPIEvents.chip(r);return `<span class="scale-tag ${compact?'scale-chip':''}" data-scale-color="${escape(r.department)}" title="${escape(label(r))}">${icon(r.department)}<span class="scale-person-name">${escape(compact?personText(r):r.department+' — '+personText(r))}</span>${compact?`<span class="sr-only">${escape(r.department+' · '+(r.role||'Função não informada'))}</span>`:''}</span>`;}
+ function tag(r,compact=false){if(r.isEvent)return IASDPIEvents.chip(r);return `<span class="scale-tag ${compact?'scale-chip':''}" data-scale-color="${escape(r.department)}" title="${escape(label(r))}">${icon(r.department)}<span class="scale-person-name">${escape(compact?(r.slotTime?r.slotTime+' · ':'')+personText(r):r.department+' — '+personText(r))}</span>${compact?`<span class="sr-only">${escape(r.department+' · '+(r.role||'Função não informada'))}</span>`:''}</span>`;}
  function list(rows,emptyText){return rows.length?`<ul class="scale-details">${rows.map(r=>r.isEvent?`<li>${IASDPIEvents.details(r)}</li>`:`<li>${tag(r)}<small>${r.startDate?dateText(r.startDate)+' a '+dateText(r.endDate):dateText(r.date)}${window.IASDPIScheduleUI?.isReview()?(r.role?' · '+escape(r.role):''):' · '+escape(r.role||'Função não informada')+' · '+escape(r.origin)}</small></li>`).join('')}</ul>`:`<p class="muted">${escape(emptyText)}</p>`;}
 
  // Cada intervalo é recortado por semana. Faixas sobrepostas recebem linhas próprias.
@@ -450,16 +450,16 @@ window.IASDPIScheduleCalendar=(()=>{
    redraw();
   }
  });
- function page(){
-  if(refine.mode==='annual'&&unified()&&IASDPIPortalAccess?.enabled())return annualPage();
-  const publicStatus=window.IASDPIPortalAccess?.enabled()?IASDPIPortalAccess.feedStatus(ui.month):'';
-  if(fullPublic()!==previousPublicMode&&IASDPIPortalAccess?.feed(ui.month).phase==='ready'){
+ function page(youth=null){
+  if(!youth&&refine.mode==='annual'&&unified()&&IASDPIPortalAccess?.enabled())return annualPage();
+  const publicStatus=!youth&&window.IASDPIPortalAccess?.enabled()?IASDPIPortalAccess.feedStatus(ui.month):'';
+  if(!youth&&fullPublic()!==previousPublicMode&&IASDPIPortalAccess?.feed(ui.month).phase==='ready'){
    if(fullPublic()&&refine.scaleDepartments.size===1&&refine.scaleDepartments.has(defaultScaleDepartment))refine.scaleDepartments.clear();
    if(!fullPublic()&&publicGuest())refine.scaleDepartments=new Set([defaultScaleDepartment]);
    previousPublicMode=fullPublic();
   }
-  const rows=data(),filtered=sort(rows.filter(matches)),monthStart=ui.month+'-01',days=monthDays(ui.month),monthEnd=ui.month+'-'+days;
-  const eventsEnabled=window.IASDPIEvents?.enabled(),eventRows=eventsEnabled?IASDPIEvents.rows(ui.month):[];
+  const rows=youth?youth.rows:data(),filtered=sort(youth?rows:rows.filter(matches)),monthStart=ui.month+'-01',days=monthDays(ui.month),monthEnd=ui.month+'-'+days;
+  const eventsEnabled=window.IASDPIEvents?.enabled(),eventRows=eventsEnabled?(youth?IASDPIEvents.allRows(ui.month):IASDPIEvents.rows(ui.month)):[];
   const eventBands=eventRows.filter(e=>e.end_date>e.date).map(e=>({...e,kind:'event',startDate:e.date,endDate:e.end_date}));
   const bandRecords=[...filtered,...eventBands];
   const monthly=filtered.filter(r=>overlaps(r,monthStart,monthEnd)),selected=[...filtered.filter(r=>overlaps(r,ui.day,ui.day)),...eventRows.filter(e=>IASDPIEvents.onDay(e,ui.day))];
@@ -477,20 +477,20 @@ window.IASDPIScheduleCalendar=(()=>{
    return `<tbody class="scale-week-group ${bands?'scale-week-with-periods':''}">${numbers}${bands}<tr class="scale-days-row" data-week-start="${weekStart}">${cells}</tr></tbody>`;
   }).join('');
   const missing=monthly.filter(r=>!r.person&&r.role),pointCount=monthly.filter(r=>!r.startDate).length,source=officialSource();
-  const managementLinks=!window.IASDPIConfig?.initialOperational||window.IASDPIPortalAccess?.can('schedule-build');
-  return `<div class="scale-heading"><div><p class="eyebrow">GESTÃO DE ESCALAS · CONSULTA</p><h1>${eventsEnabled?'Calendário IASDPI':'Calendário de escalas'}</h1></div>${consultationButton()}${eventsEnabled&&managementLinks?'<a class="button" href="#events" data-page="events">Gestão de Eventos</a>':''}${managementLinks?`<div><a href="#schedule-setup" data-calendar-nav>Cadastros de pessoas e funções</a>${window.IASDPIScheduleManagement?'<a href="#schedule-build" class="button primary" data-calendar-nav>Criar escala</a>':'<button type="button" class="primary" disabled aria-describedby="scale-create-note">Criar escala</button>'}</div>`:''}</div>
+  const managementLinks=!youth&&(!window.IASDPIConfig?.initialOperational||window.IASDPIPortalAccess?.can('schedule-build'));
+  return `<div class="scale-heading"><div><p class="eyebrow">GESTÃO DE ESCALAS · CONSULTA</p><h1>${youth?'Escala de professores dos Jovens':eventsEnabled?'Calendário IASDPI':'Calendário de escalas'}</h1>${youth?'<p>Sábados às 11h30</p>':''}</div>${youth?'':consultationButton()}${eventsEnabled&&managementLinks?'<a class="button" href="#events" data-page="events">Gestão de Eventos</a>':''}${managementLinks?`<div><a href="#schedule-setup" data-calendar-nav>Cadastros de pessoas e funções</a>${window.IASDPIScheduleManagement?'<a href="#schedule-build" class="button primary" data-calendar-nav>Criar escala</a>':'<button type="button" class="primary" disabled aria-describedby="scale-create-note">Criar escala</button>'}</div>`:''}</div>
    ${window.IASDPIScheduleUI?.isReview()?'':`<p id="scale-create-note" class="muted">${window.IASDPIScheduleManagement?'Montagem manual disponível para administradores e gestores ministeriais autorizados.':'Criação de escalas em preparação. Nesta etapa não há gravação da Fase B.'}</p>`}
    ${window.IASDPIScheduleUI?.isReview()?'':`<details class="scale-provenance"><summary>Origem das escalas</summary><p>Sonoplastia: 15 registros manuais de outubro/início de novembro de 2026. Comunicação: cinco registros manuais de outubro. Grafias preservadas; sem sincronização automática dessas listas.</p><p>Anciãos: cópia da Agenda oficial${source.syncedAt?' atualizada em '+escape(dateText(source.syncedAt.slice(0,10))):'; atualização não informada'}. Datas finais inclusivas conforme a fonte. Nenhum ancião é inferido nos períodos sem escala.</p><p>Horários não informados; esta consulta não valida conflitos de horário.</p></details>`}
    ${eventsEnabled?IASDPIEvents.controls(ui.month):''}${publicStatus}${!window.IASDPIScheduleUI?.isReview()&&window.IASDPICalendarManagedPeriodsSource?'<p class="muted">Somente publicações confirmadas aparecem aqui. Uma nova revisão em rascunho mantém a última publicação no calendário. Nesta demonstração, as alterações ficam apenas na aba.</p>':''}<section class="panel scale-month-panel"><div class="scale-month-actions"><button type="button" data-scale-action="previous" aria-label="Mês anterior">‹</button><h2 id="scale-month-title">${escape(title)}</h2><button type="button" data-scale-action="next" aria-label="Próximo mês">›</button>${window.IASDPIScheduleUI?.isReview()?IASDPIScheduleUI.monthPicker('scale-month',ui.month):`<label>Mês<input type="month" id="scale-month" value="${ui.month}"></label>`}<button type="button" data-scale-action="today">Hoje</button></div>
-   ${eventsEnabled?refinementControls():''}
+   ${youth?youth.filters:eventsEnabled?refinementControls():''}
    ${!eventsEnabled?`<div class="scale-filter-bar" role="group" aria-label="Filtrar departamentos"><button type="button" class="scale-all-filter" data-scale-action="all" aria-pressed="${departments().every(active)}">Todos</button>${departments().map(d=>`<button type="button" class="scale-filter scale-tag" data-scale-action="department" data-department="${escape(d)}" data-scale-color="${escape(d)}" aria-pressed="${active(d)}">${icon(d)}<span>${escape(d)}</span><span class="scale-filter-state" aria-hidden="true">${active(d)?'✓':'—'}</span></button>`).join('')}</div>`:''}
    ${monthly.some(r=>r.kind==='monthly')?`<div class="scale-month-responsibles" role="group" aria-label="Responsáveis do mês">${monthly.filter(r=>r.kind==='monthly').map(r=>`<button type="button" class="scale-monthly" data-scale-action="period" data-start-date="${r.startDate>monthStart?r.startDate:monthStart}" data-scale-id="${escape(r.id)}" data-scale-kind="monthly" data-scale-color="${escape(r.department)}" data-from="${r.startDate>monthStart?r.startDate:monthStart}" data-to="${r.endDate<monthEnd?r.endDate:monthEnd}" aria-label="${escape(label(r)+' · '+dateText(r.startDate)+' a '+dateText(r.endDate))}" title="${escape(label(r)+' · '+dateText(r.startDate)+' a '+dateText(r.endDate))}">${icon(r.department)}<span class="scale-month-role">${escape(r.role)}:</span><span class="scale-person-name">${escape(personText(r))}</span></button>`).join('')}</div>`:''}
    <table class="scale-calendar"><caption class="sr-only">${escape(title)} — semanas de domingo a sábado, com faixas de anciãos da semana</caption><thead><tr>${['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado'].map(d=>`<th scope="col"><abbr title="${d}">${d.slice(0,3)}</abbr></th>`).join('')}</tr></thead>${weeks}</table>
    ${!eventsEnabled?`<div class="scale-filters scale-person-filters"><label>Pessoa<select id="scale-person"><option value="all">Todas</option>${people.map(p=>`<option value="${escape(p)}" ${ui.person===p?'selected':''}>${escape(p)}</option>`).join('')}${rows.some(r=>!r.person&&r.role)?`<option value="__unassigned__" ${ui.person==='__unassigned__'?'selected':''}>A definir</option>`:''}</select></label><div class="scale-help-control"><button type="button" class="scale-help-button" aria-label="Ajuda sobre os filtros" aria-controls="scale-help-tip" aria-describedby="scale-help-tip" aria-expanded="false">?</button><span id="scale-help-tip" role="tooltip" hidden>Toque nos departamentos para mostrar ou ocultar. Selecione um dia ou faixa para ver os detalhes completos.${window.IASDPIScheduleUI?.isReview()?' Sonoplastia e Comunicação usam escalas manuais; Ancionato também mantém referências da Agenda. Só as escalas publicadas nesta aba aparecem no calendário; rascunhos não aparecem.':''}</span></div></div>`:''}
    <p class="scale-result" role="status" aria-live="polite">${pointCount} escalas pontuais e ${monthly.length-pointCount} períodos de anciãos${eventsEnabled?' · '+eventRows.filter(e=>e.date<=monthEnd&&e.end_date>=monthStart).length+' eventos':''} neste mês com os filtros aplicados.</p></section>
-   <section class="panel" id="scale-selected" tabindex="-1" aria-labelledby="scale-selected-title"><h2 id="scale-selected-title">${eventsEnabled?'Agenda de':'Escalas de'} ${dateText(ui.day)}</h2>${list(selected,eventsEnabled?'Nenhuma escala ou evento corresponde aos filtros nesta data.':'Nenhuma escala corresponde aos filtros nesta data.')}</section>
-   <div class="scale-overview"><section class="panel"><h2>Próximas escalas</h2><p class="muted">A partir de ${dateText(dayNow())}${window.IASDPIScheduleUI?.isReview()?'':', com os filtros aplicados; inclui períodos em andamento.'}</p>${list(filtered.filter(r=>(r.endDate||r.date)>=dayNow()).slice(0,6),'Não há próximas escalas informadas com estes filtros.')}</section>
-   <section class="panel"><h2>Departamentos</h2><p>${escape(departments().filter(active).join(' · ')||'Nenhum selecionado')}</p><h2>Pessoas escaladas</h2><p>${escape([...new Set(monthly.map(r=>r.person).filter(Boolean))].sort(compareNames).join(' · ')||'Nenhuma na escala informada neste filtro')}</p><h2>Funções ainda sem responsável</h2>${list(missing,'Nenhuma função sem responsável foi informada nesta seleção.')}${window.IASDPIScheduleUI?.isReview()?'':'<p class="muted">Funções ausentes da fonte não são inferidas.</p>'}</section></div>`;
+   <section class="panel" id="scale-selected" tabindex="-1" aria-labelledby="scale-selected-title"><h2 id="scale-selected-title">${eventsEnabled?'Agenda de':'Escalas de'} ${dateText(ui.day)}</h2>${list(selected,eventsEnabled?'Nenhuma escala ou evento corresponde aos filtros nesta data.':'Nenhuma escala corresponde aos filtros nesta data.')}${youth?youth.editor(ui.day,eventRows.filter(e=>IASDPIEvents.onDay(e,ui.day))):''}</section>
+   ${youth?'':`<div class="scale-overview"><section class="panel"><h2>Próximas escalas</h2><p class="muted">A partir de ${dateText(dayNow())}${window.IASDPIScheduleUI?.isReview()?'':', com os filtros aplicados; inclui períodos em andamento.'}</p>${list(filtered.filter(r=>(r.endDate||r.date)>=dayNow()).slice(0,6),'Não há próximas escalas informadas com estes filtros.')}</section>
+   <section class="panel"><h2>Departamentos</h2><p>${escape(departments().filter(active).join(' · ')||'Nenhum selecionado')}</p><h2>Pessoas escaladas</h2><p>${escape([...new Set(monthly.map(r=>r.person).filter(Boolean))].sort(compareNames).join(' · ')||'Nenhuma na escala informada neste filtro')}</p><h2>Funções ainda sem responsável</h2>${list(missing,'Nenhuma função sem responsável foi informada nesta seleção.')}${window.IASDPIScheduleUI?.isReview()?'':'<p class="muted">Funções ausentes da fonte não são inferidas.</p>'}</section></div>`}`;
  }
  function mount(){
   window.IASDPIScheduleUI?.mount();
@@ -526,7 +526,7 @@ window.IASDPIScheduleCalendar=(()=>{
   document.body.append(dialog);
   dialog.showModal();
  }
- function redraw(focus){if(state.page!=='schedule-calendar'&&!(window.IASDPIConfig?.calendarPrivacyEnabled&&state.page==='agendas'))return;render();mount();if(focus)document.getElementById(focus)?.focus({preventScroll:true});}
+ function redraw(focus){if(state.page!=='schedule-calendar'&&state.page!=='schedule-youth-teachers'&&!(window.IASDPIConfig?.calendarPrivacyEnabled&&state.page==='agendas'))return;render();mount();if(focus)document.getElementById(focus)?.focus({preventScroll:true});}
  document.addEventListener('click',e=>{
   const b=e.target.closest('[data-scale-action]');if(!b)return;e.preventDefault();
   try{const a=b.dataset.scaleAction;
@@ -535,7 +535,7 @@ window.IASDPIScheduleCalendar=(()=>{
    if(a==='all')ui.departments=departments().every(active)?new Set():null;
    if(a==='department'){if(ui.departments===null)ui.departments=new Set(departments());const d=b.dataset.department;if(ui.departments.has(d))ui.departments.delete(d);else ui.departments.add(d);}
    const opensDetails=a==='day'||a==='period';
-   const mobileSummary=opensDetails&&matchMedia('(max-width: 600px)').matches;
+   const mobileSummary=opensDetails&&state.page!=='schedule-youth-teachers'&&matchMedia('(max-width: 600px)').matches;
    redraw(opensDetails&&!mobileSummary?'scale-selected':null);
    if(mobileSummary){
     const trigger=[...document.querySelectorAll('[data-scale-action]')].find(el=>
@@ -552,7 +552,7 @@ window.IASDPIScheduleCalendar=(()=>{
   refine.scaleDepartments=new Set([youthDepartment]);
  }
  function show({month,department}){changeMonth(month);const allowed=department&&(!publicGuest()||department==='Ancionato')?department:null;ui.departments=allowed?new Set([allowed]):null;ui.person='all';if(unified()){resetRefinements();if(allowed){refine.mode='scales';refine.scaleDepartments=new Set([allowed]);}}}
- return {page,mount,legacy,data,periods,segments,monthDays,dayNow,show,showYouth,matchesEvent};
+ return {page,month:()=>ui.month,mount,legacy,data,periods,segments,monthDays,dayNow,show,showYouth,matchesEvent};
 })();
 
 // E2: planejamento puro, sem persistência ou autorização implícita.
@@ -606,7 +606,7 @@ window.IASDPIEvents=(()=>{
  const s={phase:'idle',catalog:null,error:'',message:'',row:null,values:null,dirty:new Set(),request:crypto.randomUUID(),saving:false,history:null,sourceOpen:false,owner:'',generation:0};
  const sourceWarning=e=>/\d+\s*Anos da Escola Sabatina/i.test(e.title)&&sources().some(other=>other.date===e.date&&/\d+\s*Anos da Escola Sabatina/i.test(other.title)&&other.title!==e.title)?'Divergência na fonte: confirme o número do aniversário.':'';
  const church=()=>IASDPIChurches?.selected()||'IASD_PI',key=m=>church()+':'+m+(window.IASDPIConfig?.calendarPrivacyEnabled?':'+(IASDPIAuth.identityKey()||'public'):'');
- const redraw=()=>{if(enabled()&&['events','schedule-calendar',...(window.IASDPIConfig?.calendarPrivacyEnabled?['agendas']:[])].includes(state.page))render();};
+ const redraw=()=>{if(enabled()&&['events','schedule-calendar','schedule-youth-teachers',...(window.IASDPIConfig?.calendarPrivacyEnabled?['agendas']:[])].includes(state.page))render();};
  async function rpc(name,args={},publicCall=false){
   const identity=publicCall?null:await IASDPIAuth.requireIdentity();
   const value=await IASDPIAuth.jsonRequest('/rest/v1/rpc/'+name,{method:'POST',headers:{'Content-Type':'application/json',...(identity?{Authorization:'Bearer '+identity.token}:{})},body:JSON.stringify(args)});
